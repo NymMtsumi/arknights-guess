@@ -1,0 +1,95 @@
+{
+  "初旬": {
+    "id": "char_4241_renatu",
+    "name": "初旬",
+    "entry": {
+      "id": "char_4241_renatu",
+      "name": "初旬",
+      "nameEn": "Renature",
+      "class": "医疗",
+      "classEn": "Medic",
+      "subclass": "咒愈师",
+      "subclassEn": "Incantation Medic",
+      "faction": "维多利亚",
+      "factionEn": "Victoria",
+      "rarity": 5,
+      "race": "未知",
+      "raceEn": "Unknown",
+      "gender": "未知",
+      "genderEn": "Unknown",
+      "popularity": "normal",
+      "releaseYear": 2026,
+      "tags": [
+        "治疗",
+        "输出"
+      ],
+      "alterBase": "",
+      "position": "高台",
+      "positionEn": "Ranged",
+      "artist": "树豚"
+    },
+    "attempts": 1
+  },
+  "罗兰": {
+    "id": "char_4240_roland",
+    "name": "罗兰",
+    "entry": {
+      "id": "char_4240_roland",
+      "name": "罗兰",
+      "nameEn": "Roland",
+      "class": "狙击",
+      "classEn": "Sniper",
+      "subclass": "mechanizedrifleman",
+      "subclassEn": "mechanizedrifleman",
+      "faction": "维多利亚",
+      "factionEn": "Victoria",
+      "rarity": 5,
+      "race": "未知",
+      "raceEn": "Unknown",
+      "gender": "未知",
+      "genderEn": "Unknown",
+      "popularity": "normal",
+      "releaseYear": 2026,
+      "tags": [
+        "输出",
+        "召唤"
+      ],
+      "alterBase": "",
+      "position": "高台",
+      "positionEn": "Ranged",
+      "artist": "下野宏铭"
+    },
+    "attempts": 1
+  },
+  "莫菲丝": {
+    "id": "char_4152_morphs",
+    "name": "莫菲丝",
+    "entry": {
+      "id": "char_4152_morphs",
+      "name": "莫菲丝",
+      "nameEn": "Morpheus",
+      "class": "术师",
+      "classEn": "Caster",
+      "subclass": "塑灵术师",
+      "subclassEn": "Necrosis Caster",
+      "faction": "维多利亚",
+      "factionEn": "Victoria",
+      "rarity": 6,
+      "race": "未知",
+      "raceEn": "Unknown",
+      "gender": "未知",
+      "genderEn": "Unknown",
+      "popularity": "normal",
+      "releaseYear": 2026,
+      "tags": [
+        "召唤",
+        "群攻"
+      ],
+      "alterBase": "",
+      "position": "高台",
+      "positionEn": "Ranged",
+      "artist": "STAR影法师"
+    },
+    "attempts": 1
+  }
+}

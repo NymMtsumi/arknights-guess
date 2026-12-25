@@ -12,8 +12,9 @@
        zh 名不在当前 roster）
   4) 新候选 与 挂起未加入的干员 一起走 PRTS wiki 增量 enrich
      （只查少数几个新名字，绝不重跑全量 425）
-  5) 完整性 gate：race/gender 仍「未知」的候选挂起
-     （.github/data-sync-held.json，含 base entry，重试只需查 PRTS）
+  5) 完整性 gate：race/gender 仍「未知」**或子职业仍是原始 subProfessionId**的候选挂起
+     （.github/data-sync-held.json，含 base entry，重试只需查 PRTS；子职业在每次裁决前
+      会按**当前** maps.py 重新转换一次 —— 挂起期间补了映射就能直接通过）
      同一候选挂起超过阈值 → force-add（允许未知字段，避免永远卡住）
   6) 变更「只追加」到 server/characters.json 与 src/data/characters.json
      —— 绝不重排已有行：每日挑战 seed 按池内索引取目标，重排会让同日目标漂移；
@@ -395,10 +396,23 @@ def apply_prts(entry, info):
     return is_complete(entry)
 
 
+def has_raw_subclass(entry):
+    """子职业映射缺失时，build_base_entry 会把原始 subProfessionId 原样填进
+    subclass/subclassEn（如 2026-12-02 罗兰的 mechanizedrifleman，12-25 巡检才发现）。
+    真实子职业名都是中文，所以「纯小写 ASCII id 且 subclassEn 与 subclass 相同」即未映射。
+    """
+    s = (entry.get("subclass") or "").strip()
+    if not s or not s.isascii():
+        return False
+    return s == s.lower() and s[0].isalpha() and s.replace("_", "").isalnum() \
+        and entry.get("subclassEn") == entry.get("subclass")
+
+
 def is_complete(entry):
-    """race/gender 非未知才算完整（这两项只能靠 PRTS，无法从镜像推导）。"""
+    """race/gender 非未知、且子职业已映射（不是原始 id）才算完整。"""
     return entry["race"] not in ("", "未知", "Unknown", "未录入") and \
-        entry["gender"] not in ("", "未知", "Unknown", "未录入")
+        entry["gender"] not in ("", "未知", "Unknown", "未录入") and \
+        not has_raw_subclass(entry)
 
 
 # ============================================================ 挂起/写入
@@ -503,6 +517,13 @@ def run_sync(opener, wiki_opener, apply_mode):
             # 兼容「加 artist 字段之前」就已挂起的 held 条目：现查皮肤表补上
             if "artist" not in entry:
                 entry["artist"] = lookup_artist(load_skin_table(opener), entry["id"]) or "未知"
+            # 挂起重试：subclass 若还是原始 id，按**当前** maps.py 重新转换一次
+            #（挂起条目存的是整条 entry，光改 maps.py 不会自动刷新它）
+            if has_raw_subclass(entry):
+                fixed = convert_subprofession(entry["subclass"])
+                if fixed["zh"] != entry["subclass"]:
+                    entry["subclass"] = fixed["zh"]
+                    entry["subclassEn"] = fixed["en"]
             if is_complete(entry):
                 additions.append(entry)
                 print(f"  ✓ 完整可加入: {entry['name']}")
@@ -510,13 +531,14 @@ def run_sync(opener, wiki_opener, apply_mode):
                 attempts += 1
                 if attempts >= MAX_HELD_ATTEMPTS:
                     additions.append(entry)
-                    print(f"  ⚠ 挂起 {attempts} 次仍缺 race/gender，force-add: {entry['name']}"
-                          f" (race={entry['race']}, gender={entry['gender']})")
+                    print(f"  ⚠ 挂起 {attempts} 次仍不完整（race/gender/子职业映射），force-add: {entry['name']}"
+                          f" (race={entry['race']}, gender={entry['gender']}, subclass={entry['subclass']})")
                 else:
                     still_held[name] = {"id": entry["id"], "name": entry["name"],
                                         "entry": entry, "attempts": attempts}
                     print(f"  … 挂起(第 {attempts} 次): {name} "
-                          f"(缺 race={entry['race']=='未知'}, gender={entry['gender']=='未知'}); 下轮重试")
+                          f"(缺 race={entry['race']=='未知'}, gender={entry['gender']=='未知'}, "
+                          f"subclass_raw={has_raw_subclass(entry)}); 下轮重试")
 
     # ---- 写文件 ----
     if additions:

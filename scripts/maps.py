@@ -66,6 +66,10 @@ SUBPROFESSION_MAP = {
     # 缺这条时 convert_subprofession 会原样返回 id `dispatcher`（中英都是），
     # auto-update 的 --dry-run 会打 WARNING 但**照样入库** —— 是数据质量问题，不是硬门槛。
     "dispatcher":       {"zh": "调度者", "en": "Dispatcher"},
+    # 2026-12-25 补（罗兰 Roland，5★ 狙击）：PRTS 的「分支=阵地射手」。
+    # 12-02 的自动同步因为缺这条，把原始 subProfessionId `mechanizedrifleman` 直接写进了 roster
+    #（subclass/subclassEn 都是它），12-25 巡检才发现。en 按 id 直译，若有官方英文名请改这里。
+    "mechanizedrifleman": {"zh": "阵地射手", "en": "Mechanized Rifleman"},
     "slower":           {"zh": "减速者", "en": "Decel Binder"},
     "summoner":         {"zh": "召唤师", "en": "Summoner"},
     "bard":             {"zh": "吟游者", "en": "Bard"},

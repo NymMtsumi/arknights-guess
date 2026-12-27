@@ -32,9 +32,9 @@
   --wiki-proxy http://127.0.0.1:PORT  仅用于 PRTS wiki
 
 示例:
-  python scripts/auto-update.py --check
-  python scripts/auto-update.py --dry-run --proxy http://127.0.0.1:10090
-  python scripts/auto-update.py --apply
+  python scripts/data/auto-update.py --check
+  python scripts/data/auto-update.py --dry-run --proxy http://127.0.0.1:10090
+  python scripts/data/auto-update.py --apply
 """
 
 import argparse
@@ -58,7 +58,7 @@ from maps import (  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # 上游镜像
 GITHUB_API = "https://api.github.com"
@@ -204,7 +204,7 @@ def serialize_roster(data):
 def write_roster(path, data):
     # 🔴 `newline=""` **不能省**。默认 newline=None 会把 "\n" 按 os.linesep 翻译
     #    —— Windows 上写成 CRLF，于是同一份 roster 在 Windows 与 Linux 上产出不同字节。
-    #    两个后果：①`scripts/check-characters.mjs` 断言的是**两文件彼此**字节一致，
+    #    两个后果：①`scripts/checks/check-characters.mjs` 断言的是**两文件彼此**字节一致，
     #    只要两次写都由本脚本完成就还能过，但只要有一次是 `backfill-artist.py`
     #    （它以 "wb" 写死 LF）写的那份、另一次是这里，就会报「字节不一致」而真因是换行；
     #    ②CRLF 版本一旦被提交，仓库里就是全文件 diff，真改动被 11000 行噪声埋掉。
@@ -477,7 +477,7 @@ def run_sync(opener, wiki_opener, apply_mode):
             for key, val in candidates:
                 entry, warns = build_base_entry(key, val, char_skins)
                 for w in warns:
-                    print(f"  ⚠ WARNING: {entry['name']}: {w} —— 请补 scripts/maps.py")
+                    print(f"  ⚠ WARNING: {entry['name']}: {w} —— 请补 scripts/data/maps.py")
                 new_entries[entry["name"]] = entry
             print(f"发现 {len(new_entries)} 个新干员: {sorted(new_entries)}")
         else:

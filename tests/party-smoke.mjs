@@ -20,8 +20,8 @@
 //   或直接：npm run smoke（内部先 build 再测）
 
 import {
-  OUT_DIR, BACKEND_PORT, FRONTEND_ORIGIN, WAIT_TIMEOUT,
-  check, finish, sleep, waitFor, makeDbPath,
+  BACKEND_PORT, FRONTEND_ORIGIN, WAIT_TIMEOUT,
+  check, finish, sleep, waitFor, makeDbPath, emitAck,
   startStaticServer, startBackend, killBackend, waitForBackend, cleanupDb,
   requireBuild, requirePlaywright, newZhContext,
 } from './helpers.mjs';
@@ -204,9 +204,6 @@ async function main() {
     const s3 = await conn('C');
     sink('A')(s1); sink('B')(s2); sink('C')(s3);
 
-    const emitAck = (s, ev, data) => new Promise((resolve) => {
-      s.timeout(WAIT_TIMEOUT).emit(ev, data, (err, resp) => resolve(err ? null : resp));
-    });
 
     const created = await emitAck(s1, 'party:create', { difficulty: 'hard', rounds: 3, roundTime: 60 });
     const leakCode = created?.roomCode;
@@ -214,10 +211,12 @@ async function main() {
     await emitAck(s2, 'party:join', { roomCode: leakCode });
     await emitAck(s3, 'party:join', { roomCode: leakCode });
     await sleep(400);
-    await emitAck(s2, 'party:toggle_ready', {});
-    await emitAck(s3, 'party:toggle_ready', {});
-    await emitAck(s1, 'party:start', {});
-    await sleep(1200);
+    await emitAck(s2, 'party:toggle_ready');
+    await emitAck(s3, 'party:toggle_ready');
+    const started = await emitAck(s1, 'party:start');
+    check('h.房主收到开局回执', started?.ok === true);
+    await waitFor(() => seen.some(s => s.ev === 'party:round_status' || s.ev === 'party:round_end'),
+      { desc: '派对局内载荷' });
 
     // 递归找任何看起来像 player_key 的值（p_ / g_ 前缀 + 够长）
     const isCred = (v) => typeof v === 'string' && /^[pg]_[A-Za-z0-9_-]{8,}$/.test(v);

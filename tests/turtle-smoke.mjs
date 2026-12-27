@@ -29,7 +29,6 @@
 //    仍读提问记录里的 `data-raw`（未格式化的取值），不靠拆展示字符串。
 //    新形态下多出两条值得钉住的东西，见 a5b（拼音筛选）与 a2（不再有提交按钮）。
 //
-// ⚠️ 未接入 scripts/smoke-all.sh（新增文件，不擅自改部署 gate）。
 // 需要先 build：NEXT_PUBLIC_WS_URL=http://localhost:3101 npm run build
 //   NODE_OPTIONS="--require ./tests/_dns-preload.cjs" node tests/turtle-smoke.mjs
 

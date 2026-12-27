@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import bcrypt from 'bcryptjs';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
@@ -12,7 +12,6 @@ if (!forceFlag) {
   console.error('⚠️  这不可逆！');
   console.error('');
   console.error('如果确定要执行，请使用: node server/scripts/reset-and-create-admins.js --i-am-sure');
-  console.error('或者在生产环境设置环境变量: CONFIRM_RESET_DB=yes');
   process.exit(1);
 }
 

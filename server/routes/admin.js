@@ -57,7 +57,7 @@ function checkDeployRate(ip) {
    它是**唯一**把请求参数拼进 SQL 的地方，光靠读代码证明不了它挡得住。 */
 export { parseSort };
 
-export function registerAdminRoutes({ app, db, requireAdmin, checkNicknameProfanity, onlinePlayers, onlineSockets, socketIps, getUserIps, ONLINE_TIMEOUT, APP_VERSION, reloadCharacters, invalidateLeaderboardCache }) {
+export function registerAdminRoutes({ db, requireAdmin, checkNicknameProfanity, onlinePlayers, onlineSockets, socketIps, getUserIps, ONLINE_TIMEOUT, APP_VERSION, reloadCharacters, invalidateLeaderboardCache }) {
 
   const SERVER_START_TIME = Date.now();
   let _charactersCache = null; // 内存缓存，避免每次请求都读盘+JSON.parse
@@ -584,7 +584,7 @@ export function registerAdminRoutes({ app, db, requireAdmin, checkNicknameProfan
       position: sanitizeString(body.position, 16) || '',
       positionEn: sanitizeString(body.positionEn, 16) || '',
       popularity: ['hot', 'normal', 'cold'].includes(body.popularity) ? body.popularity : 'normal',
-      // ⚠️ 必须是**最后一个键**，且必须有值：scripts/check-characters.mjs 已把 artist
+      // ⚠️ 必须是**最后一个键**，且必须有值：scripts/checks/check-characters.mjs 已把 artist
       //    列为必填，这里漏写 → 该记录一进 characters.json，deploy.yml 的 review gate
       //    就报「缺字段: artist」阻断部署。缺省填「未知」，与 auto-update.py 的兜底同词。
       artist: sanitizeString(body.artist, 64) || '未知',
@@ -736,7 +736,7 @@ export function registerAdminRoutes({ app, db, requireAdmin, checkNicknameProfan
       //    `artist: '未知'`，导入一份不含画师的名单会把全库真实画师刷成「未知」
       //    （而 roster 的画师来自 skin_table.json，比手工导入可靠得多）。
       // 规则：给了就更新；没给则保留旧值；旧值也没有才兜底「未知」——
-      // 因为 scripts/check-characters.mjs 已把 artist 列为必填，空着会阻断部署。
+      // 因为 scripts/checks/check-characters.mjs 已把 artist 列为必填，空着会阻断部署。
       const rawArtist = sanitizeString(raw.artist, 64);
       const existing = nameIndex.get(c.name);
       if (existing !== undefined) {

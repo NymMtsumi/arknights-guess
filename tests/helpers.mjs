@@ -19,6 +19,11 @@ export const FRONTEND_PORT = Number(process.env.SMOKE_FRONTEND_PORT || 3100);
 export const FRONTEND_ORIGIN = `http://localhost:${FRONTEND_PORT}`;
 export const WAIT_TIMEOUT = 20_000;
 
+// 无载荷的事件必须直接传回调。补传空对象会让服务端把它当作回调，直到客户端超时。
+export function emitAck(socket, event, ...args) {
+  return socket.timeout(WAIT_TIMEOUT).emitWithAck(event, ...args);
+}
+
 // 临时数据库路径（每个脚本用独立名字，避免互相污染）
 export function makeDbPath(name) {
   return join(os.tmpdir(), `arknights-guess-${name}-${process.pid}.db`);

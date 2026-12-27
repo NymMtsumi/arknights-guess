@@ -213,7 +213,7 @@ export default function MultiplayerPage() {
         if (data.displayName) setPlayerName(data.displayName);
       })
       .catch(() => {});
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   // Keep refs in sync for socket event handlers
   useEffect(() => { bestOfRef.current = bestOf; }, [bestOf]);
@@ -478,9 +478,9 @@ export default function MultiplayerPage() {
         status: d.correct ? 'won' : (d.exhausted ? 'lost' : 'playing'),
       });
     });
-    s.on('opponent_surrendered', (d) => { setOppSurrendered(true); });
-    s.on('opponent_disconnected', (d) => { setOppDisconnected(true); });
-    s.on('opponent_reconnected', (d) => { setOppDisconnected(false); });
+    s.on('opponent_surrendered', () => { setOppSurrendered(true); });
+    s.on('opponent_disconnected', () => { setOppDisconnected(true); });
+    s.on('opponent_reconnected', () => { setOppDisconnected(false); });
 
     s.on('round_end', (d) => {
       setStage('roundEnd'); setRoundEndData(d);
@@ -987,7 +987,7 @@ export default function MultiplayerPage() {
               </div>
             )}
             <div className="flex justify-center gap-2 mb-3 flex-wrap">
-              <GameSearch onGuess={handleGuess} disabled={inputDisabled} guessedIds={guessedIds} target={store.target} remainingGuesses={store.remainingGuesses} />
+              <GameSearch onGuess={handleGuess} disabled={inputDisabled} guessedIds={guessedIds} remainingGuesses={store.remainingGuesses} />
               {!inputDisabled && <button onClick={handleSurrender} className="btn-o btn-dan">{t('multi.surrender')}</button>}
               {iSurrendered && <span className="bdg bdg-warn self-center">{t('multi.youSurrendered')}</span>}
               {oppSurrendered && <span className="bdg bdg-warn self-center">{t('multi.oppSurrendered')}</span>}

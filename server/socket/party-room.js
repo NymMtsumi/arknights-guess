@@ -40,7 +40,7 @@ function sanitizeMaxGuesses(data) {
 export function createPartyRoomModule(deps) {
   const {
     io, partyRooms, partyRoomPlayerIndex,
-    onlinePlayers, onlineSockets, ONLINE_TIMEOUT,
+    onlinePlayers,
     rooms, roomPlayerIndex,
   } = deps;
 

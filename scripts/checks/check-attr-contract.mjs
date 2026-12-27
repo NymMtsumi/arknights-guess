@@ -21,7 +21,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const fails = [];
 const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 
@@ -30,7 +30,7 @@ const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 //    chdir 已经晚了。chdir 到脚本所在仓库根，哨兵就不再依赖「从哪调用」——
 //    与另外两个哨兵（check-characters / check-v12-selector）的约定一致。
 process.chdir(ROOT);
-const { loadTsModule } = await import('../tests/_ts-load.mjs');
+const { loadTsModule } = await import('../../tests/_ts-load.mjs');
 
 // ── 两侧都按**真实模块**加载，不做正则解析常量（正则会被 `as const` / 换行骗过）──
 const serv = await import(pathToFileURL(resolve(ROOT, 'server/constants.js')).href);

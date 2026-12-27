@@ -6,7 +6,6 @@ import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { ScrollSlider } from '@/components/ScrollSlider';
 import { useI18n } from '@/lib/i18n';
-import { errorMessage } from '@/lib/error-utils';
 import type { StatsData } from '@/lib/stats';
 import type { HistoryRecord, GameRecord, MultiGameRecord } from '@/lib/stats';
 import { loadStats, loadHistory, fetchHistoryFromServer, mergeHistories } from '@/lib/stats';

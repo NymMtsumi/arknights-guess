@@ -101,7 +101,7 @@ interface PartyState {
   resetAll: () => void;
 }
 
-export const usePartyStore = create<PartyState>((set, get) => ({
+export const usePartyStore = create<PartyState>((set) => ({
   stage: 'menu',
   socketId: '',
   connecting: '',

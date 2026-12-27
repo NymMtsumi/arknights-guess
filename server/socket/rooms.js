@@ -60,7 +60,7 @@ export function createRoomManager() {
   }
 
   function findRoomByIdentityKey(ik) {
-    for (const [code, r] of rooms) {
+    for (const r of rooms.values()) {
       if (r.finished) continue;
       for (const p of r.players.values()) {
         if (p.identityKey === ik || p.playerKey === ik) return r;

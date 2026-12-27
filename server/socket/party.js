@@ -5,13 +5,13 @@ import { createRoomCodeGuard } from './rate-limit.js';
 
 export function registerPartyHandlers({
   io, partyRooms, partyRoomPlayerIndex,
-  onlinePlayers, onlineSockets, ONLINE_TIMEOUT,
+  onlinePlayers,
   rooms, roomPlayerIndex,
 }) {
   // ── 创建子模块 ──
   const room = createPartyRoomModule({
     io, partyRooms, partyRoomPlayerIndex,
-    onlinePlayers, onlineSockets, ONLINE_TIMEOUT,
+    onlinePlayers,
     rooms, roomPlayerIndex,
   });
 

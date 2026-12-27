@@ -126,7 +126,7 @@
  * 这七条不变量都不是想出来的，是**改完就跑反事实**跑出来的。改本文件时请沿用同一套：
  * 每加一条不变量，都要有一份「故意写坏 → 必须红」的对照；反向的假阳性也要有一份
  * 「合法重构 → 必须绿」的对照（例：把排除数组提成变量传进去）。
- * `scripts/check-bot-isolation-selftest.mjs` 把这两类对照**固化成了脚本**（33 个用例，
+ * `scripts/checks/check-bot-isolation-selftest.mjs` 把这两类对照**固化成了脚本**（33 个用例，
  * 改这份文件后必须重跑它）。
  *
  * 退出码：0 = 通过；1 = 隔离被破坏。
@@ -142,7 +142,7 @@ const rootIdx = argv.indexOf('--root');
 const eol = '\n';
 const ROOT = rootIdx !== -1 && argv[rootIdx + 1]
   ? resolve(argv[rootIdx + 1])
-  : join(dirname(fileURLToPath(import.meta.url)), '..');
+  : join(dirname(fileURLToPath(import.meta.url)), '../..');
 const ENGINE = join(ROOT, 'src/lib/bot-engine.ts');
 const PAGE = join(ROOT, 'src/app/bot/page.tsx');
 
@@ -351,7 +351,6 @@ for (const { line, text } of engineLines) {
 //       人机下一猜必中。所以第 3 参必须回溯到**那个赋值语句本身**，且它的 makeGuess
 //       第 2 参必须与 botLearn 的第 2 参是同一个变量。
 const BRAIN = /^[A-Za-z_$][\w$]*\.brain$/;
-const COMPARISONS = /^[A-Za-z_$][\w$]*\.comparisons$/;
 
 const pageSrc = readFileSync(PAGE, 'utf8');
 const pageLines = stripComments(pageSrc);

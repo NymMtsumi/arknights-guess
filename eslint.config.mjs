@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
+    "ops-private/**",
     "build/**",
     "next-env.d.ts",
     // 🔴 2026-10-17 补：Cloudflare/OpenNext 的**构建产物**目录。
@@ -23,13 +24,9 @@ const eslintConfig = defineConfig([
     ".open-next/**",
   ]),
   {
-    // Node 侧的 CommonJS 文件（`server/`、`scripts/legacy/`、`tests/` 里给 `node --require`
-    // 用的预加载）：`require()` 是 CJS 的语言要求，不是「导入风格违规」。
-    // 这些文件不经过 Next/Turbopack 打包、也没有 ESM 入口；机械改成 import 会直接破坏
-    // `--require` 的用法与老脚本的可执行性。—— 所以只在**这些文件**里关掉该规则，
-    // 不是全局关：src/** 里的 TS/TSX 仍然禁止 require。
+    // SQLite 备份和测试预加载器使用 CommonJS。
     name: "project/cjs-require",
-    files: ["**/*.cjs", "scripts/legacy/**/*.js"],
+    files: ["**/*.cjs"],
     plugins: { "@typescript-eslint": tsPlugin },
     rules: {
       "@typescript-eslint/no-require-imports": "off",

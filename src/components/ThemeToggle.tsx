@@ -4,7 +4,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/lib/i18n';
 
 export function ThemeToggle() {
-  const { theme, toggleTheme, isDark, mounted } = useTheme();
+  const { toggleTheme, isDark, mounted } = useTheme();
   const { t } = useI18n();
 
   if (!mounted) {

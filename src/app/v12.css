@@ -27,7 +27,7 @@
       而 next/script 在静态导出里只是往 __next_s 队列塞字符串，执行晚于首帧，
       于是首帧落回旧 UI，表现为「新 UI 闪一下变回旧 UI」。
       V12 现在是唯一皮肤，data-ui 写死在 <html> 上，从第一个字节就成立。
-      scripts/check-v12-selector.mjs 第 4 条断言这一行没有被改回脚本设置。
+      scripts/checks/check-v12-selector.mjs 第 4 条断言这一行没有被改回脚本设置。
    ============================================================ */
 
 /* ============================================
@@ -116,7 +116,7 @@ html[data-ui="v12"][data-theme="blast"] {
    而 @import 必须位于文件顶部 → 本文件在 globals.css 之后 → 打平即输，
    整块变量重绑会静默失效且不报任何错。
    html[data-ui="v12"] .ui-v12 的特异性是 (0,2,1)，必胜，且不依赖声明顺序。
-   CI 用 scripts/check-v12-selector.mjs 断言这一行未被改坏。 */
+   CI 用 scripts/checks/check-v12-selector.mjs 断言这一行未被改坏。 */
 html[data-ui="v12"] .ui-v12 {
   --radius: var(--v12-r-md);
   --radius-sm: var(--v12-r-sm);

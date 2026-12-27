@@ -2,7 +2,7 @@
  * 人机隔离哨兵 —— **自测**（把反事实对照固化成脚本）
  * ====================================================
  * 项目规矩：「探针全绿 ≠ 修复成立，必须做反事实对照」。
- * `scripts/check-bot-isolation.mjs` 是我方唯一一条**靠正则结构**而不是靠运行时行为
+ * `scripts/checks/check-bot-isolation.mjs` 是我方唯一一条**靠正则结构**而不是靠运行时行为
  * 来保证「人机读不到答案」的东西 —— 它的正确性本身没有运行时能证伪。
  * 于是把对照固化在这里：**每一条不变量**都配一份「故意写坏 → 哨兵必须红」的用例，
  * 关键几条再配一份「合法重构 → 哨兵必须绿」的假阳性对照。
@@ -15,7 +15,7 @@
  * 「被保护的那行被人改了」，命中多次说明锚点不唯一。两种情况都**直接判失败**，
  * 而不是静默变成「对照组恰好也是绿的」。（这条是这份脚本最重要的一行代码。）
  *
- * 用法：node scripts/check-bot-isolation-selftest.mjs
+ * 用法：node scripts/checks/check-bot-isolation-selftest.mjs
  * 退出码：0 = 全部符合预期；1 = 有用例不符（或锚点漂移）。
  */
 import { readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
@@ -23,8 +23,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SENTINEL = join(ROOT, 'scripts/check-bot-isolation.mjs');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const SENTINEL = join(ROOT, 'scripts/checks/check-bot-isolation.mjs');
 const TMP = join(ROOT, '.bot-isolation-selftest');
 const ENGINE_REL = 'src/lib/bot-engine.ts';
 const PAGE_REL = 'src/app/bot/page.tsx';

@@ -7,7 +7,7 @@
 //    ① 证明难度梯度真的落地了：easy < medium < hard 的**命中率严格递增**；而 nightmare
 //       的命中率封顶（100%），它比 hard 强只能靠**平均步数更少**（实测 2.65 vs 3.86）来证，
 //       见 b4。同时 hard 仍落在「约 3.8 次」这个用户 2026-10-07 下修的目标附近（见 b5）。
-//       它不是「跑一遍看看」，是拿**全部 432 个可能答案**
+//       它不是「跑一遍看看」，是拿**全部可能答案**
 //       穷举、多种子取均值，跑的是**真实调用路径**（createBrain → botPick → compareGuess
 //       → botLearn），不是另写一份仿真；
 //    ② 证明引擎里那张**两两签名缓存**没有说谎（见 g 段）—— 缓存把低档的耗时从 92s
@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import { check, finish, ROOT } from './helpers.mjs';
 import { loadTsModule } from './_ts-load.mjs';
 
-/** 每种子的重复次数。432 个目标 × SEEDS 个种子 = 样本量；SEEDS=6 时标准误约 1.0pt */
+/** 每种子的重复次数。候选数 × SEEDS 个种子 = 样本量；SEEDS=6 时标准误约 1.0pt */
 const SEEDS = Number(process.env.SEEDS || 6);
 
 /**
@@ -230,7 +230,7 @@ async function main() {
     `${TIERS.map(t => `${t}=${BOT_TIERS[t].policy}`).join('；')}`);
 
   // ══════════════ b. 定标：每档用自己的出手次数 ══════════════
-  console.log('\n[b] 难度梯度定标（全部 432 个答案穷举，走真实调用路径）');
+  console.log(`\n[b] 难度梯度定标（全部 ${roster.length} 个答案穷举，走真实调用路径）`);
 
   // 实测值留痕：b4 要断言的是**跑出来的梯度**，不是上面那张写死的定标表。
   const measured = {};
@@ -426,7 +426,7 @@ async function main() {
   // 断言按理论值放宽到 250 —— 卡在 296 附近会让测试变成对随机数的复读；
   // 低于 250 才说明分布出了问题（比如伪随机退化）。
   const distinct = new Set(ids.map(c => c.id)).size;
-  check('d4.抽取覆盖接近集齐问题理论值（432 项抽 500 次 ≈ 296 个不同）', distinct > 250,
+  check('d4.抽取覆盖接近集齐问题理论值（抽 500 次）', distinct > 250,
     `${distinct}/${roster.length}`);
 
   // ══════════════ e. 不变量：答案永不被筛掉 ══════════════

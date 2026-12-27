@@ -3,7 +3,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { sanitizeString, parseCookies, parseBody, jsonResponse, deriveGuestName, parseLocale, generateKey, normalizeTimestamp, getSmtpSender } from '../utils.js';
 import { backfillGamesUserId } from '../db.js';
 
-export function registerUserRoutes({ app, db, verifyToken, requireAuth, checkNicknameProfanity, transporter, SITE_URL, onlinePlayers, onlineSockets, ONLINE_TIMEOUT, checkRateLimit, getClientIP, invalidateLeaderboardCache }) {
+export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, transporter, SITE_URL, onlinePlayers, checkRateLimit, getClientIP, invalidateLeaderboardCache }) {
 
   // ===== GET /api/me =====
   async function handleMe(req, res) {

@@ -1,7 +1,7 @@
 // 匹配队列管理
 import { sanitizeString } from '../utils.js';
 
-export function createMatchmaking({ io, roomPlayerIndex, genMatchCode, createMatchRoom, onlinePlayers }) {
+export function createMatchmaking({ io, genMatchCode, createMatchRoom, onlinePlayers }) {
   const matchmakingQueue = new Map(); // socketId → { socketId, playerKey, playerName, difficulty, bestOf, joinedAt }
 
   // startRound 延迟注入（由 game.js 初始化后设置）

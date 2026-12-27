@@ -40,7 +40,6 @@
 //    而内层只有 `if (r.correct)` 会 break → 那一猜就是答案本身）。
 //    所以答案恰好落在 hunt 名单里时，本轮按「无效」处理、继续下一回合，不当失败。
 //
-// ⚠️ 未接入 scripts/smoke-all.sh（新增文件，不擅自改部署 gate）。
 // 手动运行：需要先 npm run build
 //   NODE_OPTIONS="--require ./tests/_dns-preload.cjs" node tests/multi-artist-smoke.mjs
 
@@ -58,8 +57,6 @@ const DB_PATH = makeDbPath('multi-artist');
 const STANDARD_KEYS = ['class', 'subclass', 'faction', 'rarity', 'race', 'gender', 'releaseYear', 'position', 'tags'];
 const ALL_KEYS = [...STANDARD_KEYS, 'artist'];
 
-/** 状态 → GuessTable 的类名（GuessTable.tsx:23-27） */
-const GC = { correct: 'ok', close: 'warn', wrong: 'no' };
 /** 状态 → 对手棋盘圆点的类名（multiplayer/page.tsx:962） */
 const DOT = { correct: 'd-ok', close: 'd-cl', wrong: 'd-no' };
 

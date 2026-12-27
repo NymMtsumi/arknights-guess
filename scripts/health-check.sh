@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # VPS 健康检查 — 部署前后各跑一次
-# 用法: ssh root@160.236.110.37 "bash /opt/liyiba/health-check.sh"
+# 用法: bash scripts/health-check.sh
 set -euo pipefail
 
 PASS=0; FAIL=0; WARN=0

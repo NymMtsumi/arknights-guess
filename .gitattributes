@@ -1,7 +1,8 @@
-# 换行策略 —— 只钉住**被字节级断言**的那两份文件，其余文件不碰。
+# Bash 脚本在 Windows Git Bash 和 Linux 上统一使用 LF。
+*.sh text eol=lf
 
 # 干员 roster 存两份 git 文件（server/ 给后端运行时读，src/data/ 给前端打包导入），
-# scripts/check-characters.mjs 断言它们**彼此字节一致**，deploy.yml 的 review gate 强制。
+# scripts/checks/check-characters.mjs 断言它们**彼此字节一致**，deploy.yml 的 review gate 强制。
 # 换行如果跟着平台的 core.autocrlf 走，同一份数据在 Windows / Linux 上就是不同字节：
 #   · 两份文件由不同的脚本各写一次（auto-update.py / backfill-artist.py）时，
 #     "字节不一致" 会以换行为真因报出来，排查成本很高；

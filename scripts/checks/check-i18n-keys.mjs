@@ -18,7 +18,7 @@
  *   （含点号、小写字母开头、每段只含字母数字），只要在 src 里出现过就不算死键。
  *   宁可漏报（某个键确实没人用、但它在别处被当普通字符串提过），不可误报。
  *
- * 用法：node scripts/check-i18n-keys.mjs [--verbose]
+ * 用法：node scripts/checks/check-i18n-keys.mjs [--verbose]
  * 退出码：0 = 无问题；1 = 键集合不一致 / 有幽灵键
  *         （死键只报告、不判失败 —— 它不影响运行，是否删由人决定）
  */
@@ -26,7 +26,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = join(ROOT, 'src');
 const verbose = process.argv.includes('--verbose');
 
@@ -73,7 +73,6 @@ const prefixes = [...referenced].filter((s) => s.startsWith('PREFIX:')).map((s) 
 const isDynamicallyCovered = (key) => prefixes.some((p) => key.startsWith(p));
 
 const dead = zhKeys.filter((k) => !referenced.has(k) && !isDynamicallyCovered(k));
-const ghost = zhKeys.filter((k) => referenced.has(k) && !(k in zh) && !(k in en) && !isDynamicallyCovered(k));
 
 // 「幽灵键」需要扫的字符串不一定长得像键（可能在 t('...') 里），单独再收一遍
 const tArgs = new Set();

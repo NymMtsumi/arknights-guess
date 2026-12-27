@@ -2,9 +2,8 @@ import { create } from 'zustand';
 import type { Enemy, EnemyDifficulty, EnemyGuessResult } from '@/types/enemy';
 import { makeEnemyGuess, findEnemyByName, isEnemyWin, getEnemyPoolByDifficulty } from '@/lib/enemy-engine';
 import enemiesData from '@/data/enemy-characters.json';
-import { apiCall } from '@/lib/auth';
 
-const MAX_GUESSES: Record<EnemyDifficulty, number> = {
+export const ENEMY_MAX_GUESSES: Record<EnemyDifficulty, number> = {
   easy: 15,
   normal: 15,
   hard: 15,
@@ -32,7 +31,7 @@ export const useEnemyStore = create<EnemyState>((set, get) => ({
   status: 'idle',
   target: null,
   guesses: [],
-  remainingGuesses: MAX_GUESSES.hard,
+  remainingGuesses: ENEMY_MAX_GUESSES.hard,
   difficulty: 'hard',
   error: null,
 
@@ -47,7 +46,7 @@ export const useEnemyStore = create<EnemyState>((set, get) => ({
       status: 'playing',
       target,
       guesses: [],
-      remainingGuesses: MAX_GUESSES[difficulty],
+      remainingGuesses: ENEMY_MAX_GUESSES[difficulty],
       difficulty,
       error: null,
     });
@@ -101,7 +100,7 @@ export const useEnemyStore = create<EnemyState>((set, get) => ({
       status: 'idle',
       target: null,
       guesses: [],
-      remainingGuesses: MAX_GUESSES.hard,
+      remainingGuesses: ENEMY_MAX_GUESSES.hard,
       difficulty: 'hard',
       error: null,
     });

@@ -1,9 +1,8 @@
 // 创建/更新管理员账号
-// 用法: node scripts/create-admin.js <username> <password>
+// 用法: node server/scripts/create-admin.js <username> <password>
 // 或设置环境变量: ADMIN_USERNAME / ADMIN_PASSWORD
 
 import Database from 'better-sqlite3';
-import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
@@ -16,7 +15,7 @@ const username = (process.argv[2] || process.env.ADMIN_USERNAME || '').trim();
 const password = process.argv[3] || process.env.ADMIN_PASSWORD || '';
 
 if (!username || !password) {
-  console.error('用法: node scripts/create-admin.js <username> <password>');
+  console.error('用法: node server/scripts/create-admin.js <username> <password>');
   console.error('或设置环境变量 ADMIN_USERNAME / ADMIN_PASSWORD');
   process.exit(1);
 }

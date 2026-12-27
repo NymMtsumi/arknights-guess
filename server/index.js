@@ -122,7 +122,6 @@ const roomManager = createRoomManager();
 
 const matchmaking = createMatchmaking({
   io,
-  roomPlayerIndex: roomManager.roomPlayerIndex,
   genMatchCode: roomManager.genMatchCode,
   createMatchRoom: roomManager.createMatchRoom,
   onlinePlayers,
@@ -150,7 +149,7 @@ matchmaking.setStartRound(gameHandlers.startRound);
 const partyHandlers = registerPartyHandlers({
   io,
   partyRooms, partyRoomPlayerIndex,
-  onlinePlayers, onlineSockets, ONLINE_TIMEOUT,
+  onlinePlayers,
   rooms: roomManager.rooms,
   roomPlayerIndex: roomManager.roomPlayerIndex,
 });
@@ -158,25 +157,24 @@ const partyHandlers = registerPartyHandlers({
 
 // ===== 注册路由处理器 =====
 const authRoutes = registerAuthRoutes({
-  app: {}, db, signToken, verifyToken, requireAuth, checkRateLimit,
-  transporter, SITE_URL, getClientIP,
+  db, signToken, verifyToken, checkRateLimit,
+  transporter, SITE_URL,
 });
 
 const gameRoutes = registerGameRoutes({
-  app: {}, db, verifyToken, checkRateLimit, getClientIP,
+  db, verifyToken, checkRateLimit, getClientIP,
 });
 
 
 const userRoutes = registerUserRoutes({
-  app: {}, db, verifyToken, requireAuth,
+  db, requireAuth,
   checkNicknameProfanity, transporter, SITE_URL,
-  onlinePlayers, onlineSockets, ONLINE_TIMEOUT,
-  checkRateLimit, getClientIP,
+  onlinePlayers, checkRateLimit, getClientIP,
   invalidateLeaderboardCache: gameRoutes.invalidateLeaderboardCache,
 });
 
 const adminRoutes = registerAdminRoutes({
-  app: {}, db, requireAdmin, checkNicknameProfanity,
+  db, requireAdmin, checkNicknameProfanity,
   onlinePlayers, onlineSockets, socketIps, getUserIps, ONLINE_TIMEOUT, APP_VERSION,
   // ⚠️ 必须 force：管理员写完 characters.json 后要的是「重读文件」，
   //    而 loadCharacters() 不带参时会被 game-engine 的 _loaded 守卫挡掉，

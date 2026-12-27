@@ -6,7 +6,6 @@ import { Header } from '@/components/Header';
 import { GameSearch } from '@/components/GameSearch';
 import { GuessTable } from '@/components/GuessTable';
 import { GameEndDialog } from '@/components/GameEndDialog';
-import { RulesDialog } from '@/components/RulesDialog';
 import { Footer } from '@/components/Footer';
 import { useDailyStore } from '@/stores/daily-store';
 import { useI18n } from '@/lib/i18n';
@@ -16,7 +15,6 @@ export default function DailyPage() {
   const { t } = useI18n();
   const router = useRouter();
   const store = useDailyStore();
-  const [rulesOpen, setRulesOpen] = useState(false);
   const [dialogClosed, setDialogClosed] = useState(false);
   const [dialogReady, setDialogReady] = useState(false);
   const [flashTrigger, setFlashTrigger] = useState(0);
@@ -266,7 +264,6 @@ export default function DailyPage() {
               onGuess={handleGuess}
               disabled={status !== 'playing'}
               guessedIds={guessedIds}
-              target={target}
               remainingGuesses={remainingGuesses}
             />
             {guessError && (

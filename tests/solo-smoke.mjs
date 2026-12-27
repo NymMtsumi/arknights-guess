@@ -3,8 +3,9 @@
 //
 // 覆盖 checklist：
 //   s1. 单人 /game：选难度 → 输入真实干员名 → 提交 → 出现 game-table（猜测已登记）
+//   s1b. 敌方模式：困难题库大小、搜索、名称与 11 项反馈
 //   s2. 每日 /daily：进入即 playing（临时 DB 无记录）→ 猜一个干员 → 出现 game-table
-//   s3. 排行榜 /leaderboard：标题 + 四 tab（单人/多人/每日/海龟汤）+ 海龟汤 tab 有难度筛选
+//   s3. 排行榜 /leaderboard：标题 + 五 tab（单人/多人/每日/海龟汤/人机）+ 海龟汤 tab 有难度筛选
 //       + 切「每日」后难度筛选隐藏
 //   s2b.每日 /daily 刷新页面：猜测记录从服务端 history 重建（不是「记录消失」）
 //   s4. 统计 /stats：标题 + 空数据态（临时 DB 无战绩 →「暂无游戏记录」）
@@ -63,6 +64,21 @@ async function main() {
     check('s1.提交猜测后出现 game-table', true);
     const singleRows = await page.locator('table.game-table tbody tr').count();
     check('s1.猜测登记为 1 行', singleRows >= 1, `rows=${singleRows}`);
+
+    // 敌方模式只依赖前端数据。覆盖选择难度、搜索和完整的反馈行。
+    const enemies = JSON.parse(await readFile(join(ROOT, 'src', 'data', 'enemy-characters.json'), 'utf8'));
+    await page.goto(`${FRONTEND_ORIGIN}/game`, { waitUntil: 'load' });
+    await page.getByRole('button', { name: '敌方猜谜' }).click();
+    const hard = page.locator('.menu-card', { hasText: '困难' });
+    check('s1b.敌方困难题库包含全部单位', (await hard.innerText()).includes(`${enemies.length} 个全部单位`));
+    await hard.click();
+    const enemySearch = page.getByPlaceholder('输入敌方单位名称...');
+    await enemySearch.fill(enemies[0].name);
+    await enemySearch.press('ArrowDown');
+    await enemySearch.press('Enter');
+    const enemyRow = page.locator('table.enemy tbody tr').first();
+    await enemyRow.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    check('s1b.敌方猜测显示名称和 11 项反馈', await enemyRow.locator('td').count() === 12);
 
     // ── s2. 每日 /daily ──
     console.log('\n[s2] 每日挑战');

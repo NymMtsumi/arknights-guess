@@ -645,8 +645,6 @@ export default function BotPage() {
               <span className="lb2 sp" data-testid="bot-name">{botName} <span className="n" data-testid="bot-opp-wins">{botWins}</span></span>
             </div>
             <div className="flex justify-center gap-2 mb-3 flex-wrap">
-              {/* ⚠️ 不给 GameSearch 传 target —— 它的 target 是「开发者 cheat（预留，暂未使用）」，
-                  传真谜底等于把后门预先接好，日后有人实现那个 cheat 就会静默生效。 */}
               <GameSearch
                 onGuess={handleGuess}
                 disabled={inputDisabled}

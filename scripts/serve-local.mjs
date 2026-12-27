@@ -1,11 +1,4 @@
-// 本地「部署」预览：把 next build 的静态产物 out/ 按生产的路由形态服务出来。
-//
-// 为什么不直接用 `npm run dev`：dev 是 Turbopack 现编译，与构建产物的 CSS 打包/顺序
-// 不完全等价；而本次要验收的正是 V12 的分层样式，必须看构建产物。
-// 为什么不用 `npm start`（npx serve out）：npx 会尝试联网拉包，且端口行为不受控。
-//
-// 端口默认 3000 —— **不能改**：后端 server/utils.js:6 的 CORS 白名单默认只放行
-// http://localhost:3000，换端口浏览器会直接拦掉所有 API/WS 请求。
+// npm start 按静态导出的路由规则预览 out/，默认端口与本地 CORS 配置一致。
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';

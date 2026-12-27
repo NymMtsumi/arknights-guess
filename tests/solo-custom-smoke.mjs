@@ -10,7 +10,6 @@
 //       退化成经典对局，并因此开始落档）
 //   c6. 对照组：经典局结束**必须**写 stats/history —— 否则 c4 可能只是「落档机制根本没跑」
 //
-// ⚠️ 未接入 scripts/smoke-all.sh。是否并入部署 gate 由维护者决定（新增文件，默认不改 gate）。
 // 手动运行：需要先 npm run build
 //   NODE_OPTIONS="--require ./tests/_dns-preload.cjs" node tests/solo-custom-smoke.mjs
 

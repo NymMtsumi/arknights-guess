@@ -5,12 +5,12 @@
 //  3) 每条目 21 字段齐全；popularity 枚举合法；rarity 为 1..6 整数
 //  4) 无重复中文名（游戏按 name 匹配，重复会破坏匹配/每日挑战）
 //
-// 用法: node scripts/check-characters.mjs     （退出码 0=通过 / 1=失败）
+// 用法: node scripts/checks/check-characters.mjs     （退出码 0=通过 / 1=失败）
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const PATHS = ['server/characters.json', 'src/data/characters.json'];
 const POPULARITY = new Set(['hot', 'normal', 'cold']);
 const REQUIRED = [

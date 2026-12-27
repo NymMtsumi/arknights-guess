@@ -29,7 +29,6 @@ export function PartyWaitingRoom({ socket, isConnected }: WaitingRoomProps) {
   const [showSettings, setShowSettings] = useState(false);
 
   const isHost = hostId === socketId;
-  const readyCount = players.filter(p => p.ready).length;
   const nonHostPlayers = players.filter(p => p.id !== hostId);
   const allReady = nonHostPlayers.every(p => p.ready) && players.length >= PARTY_MIN_PLAYERS;
 

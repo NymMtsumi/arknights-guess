@@ -129,7 +129,7 @@ setInterval(() => {
   for (const [key, date] of dailyVoided) if (date !== today) dailyVoided.delete(key);
 }, SWEEP_INTERVAL);
 
-export function registerGameRoutes({ app, db, verifyToken, checkRateLimit, getClientIP }) {
+export function registerGameRoutes({ db, verifyToken, checkRateLimit, getClientIP }) {
 
   // ===== POST /api/save-game =====
   async function handleSaveGame(req, res) {

@@ -31,7 +31,6 @@ export default function AdminGuests() {
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
   const [sortKey, setSortKey] = useState('lastSeen');
@@ -115,7 +114,6 @@ export default function AdminGuests() {
         />
       </div>
 
-      {msg && <p className="alert alert-ok">{msg}</p>}
       {error && <p className="alert alert-dan">{error}</p>}
 
       {/* 游客列表 */}
@@ -151,7 +149,7 @@ export default function AdminGuests() {
                 </tr>
               </thead>
               <tbody>
-                {guests.map((g, i) => (
+                {guests.map(g => (
                   <tr key={g.playerKey}>
                     <td className="k">{g.displayName}</td>
                     <td className="num">{g.totalGames}</td>

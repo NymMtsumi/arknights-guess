@@ -13,7 +13,7 @@ import { compareGuess } from './game-engine';
  *
  * 真答案在本模式下确实躺在浏览器的内存里（方案 A 是纯客户端玩法，谜底由浏览器选），
  * 但人机拿不到它：它没有那个参数，也没有那条引用。源码级的不变量由
- * `scripts/check-bot-isolation.mjs` 钉住（禁止本文件出现 target/answer/secret 等标识符），
+ * `scripts/checks/check-bot-isolation.mjs` 钉住（禁止本文件出现 target/answer/secret 等标识符），
  * 挂在 deploy.yml 的 review gate 上。**别把那条哨兵当形式主义** ——
  * 一旦有人「顺手」把 target 传进来，准确率会立刻变成 100%，而面板上毫无异常。
  *
@@ -580,7 +580,7 @@ function openingOrder(cache: TierCache, tier: BotTier): readonly Character[] {
  * ⚠️ 它**不产生任何语义副作用** —— 只是把惰性缓存 `cache.order` 提前填上，
  *    与「真实对局里第一次 botPick 触发它」逐字等价（同一张表、同一个函数）。
  *    也正因如此，它**不该**被做成 `botPick` 的一个参数或变体：
- *    那两扇门由 `scripts/check-bot-isolation.mjs` 第 4、5 条钉死（botPick 只收 brain）。
+ *    那两扇门由 `scripts/checks/check-bot-isolation.mjs` 第 4、5 条钉死（botPick 只收 brain）。
  */
 export function warmUp(tier: BotTier, roster: Character[]): void {
   // 🔴 2026-10-18：**只保留最后一次预热的档位**。

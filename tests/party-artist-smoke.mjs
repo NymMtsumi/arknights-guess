@@ -26,13 +26,12 @@
 //      c1 表头含「画师」列
 //      c2 猜一次后该行 11 个单元格，画师格有色（证明 comparisons.artist 真的落到了格子上）
 //
-// ⚠️ 未接入 scripts/smoke-all.sh（新增文件，不擅自改部署 gate）。
 // 需要先 build：NEXT_PUBLIC_WS_URL=http://localhost:3101 npm run build
 //   NODE_OPTIONS="--require ./tests/_dns-preload.cjs" node tests/party-artist-smoke.mjs
 
 import {
   BACKEND_PORT, FRONTEND_ORIGIN, WAIT_TIMEOUT,
-  check, finish, sleep, waitFor, makeDbPath,
+  check, finish, sleep, waitFor, makeDbPath, emitAck,
   startStaticServer, startBackend, killBackend, waitForBackend, cleanupDb,
   requireBuild, requirePlaywright, newZhContext,
 } from './helpers.mjs';
@@ -71,9 +70,6 @@ async function main() {
       setTimeout(() => reject(new Error(`${label} 连接超时`)), WAIT_TIMEOUT);
     });
     const connect = async (label) => { const s = await conn(label); raw.push(s); return s; };
-    const emitAck = (s, ev, data) => new Promise((resolve) => {
-      s.timeout(WAIT_TIMEOUT).emit(ev, data, (err, resp) => resolve(err ? null : resp));
-    });
     /** party:create 的 ack 只回 roomCode，settings 走 party:created 事件 */
     const createRoom = async (s, attrs) => {
       let got = null;
@@ -169,8 +165,8 @@ async function main() {
     await emitAck(J1, 'party:join', { roomCode: code });
     await emitAck(J2, 'party:join', { roomCode: code });
     await sleep(400);
-    await emitAck(J1, 'party:toggle_ready', {});
-    await emitAck(J2, 'party:toggle_ready', {});
+    await emitAck(J1, 'party:toggle_ready');
+    await emitAck(J2, 'party:toggle_ready');
     // 房主是浏览器，start 只能由它点（服务端校验 hostId）
     await P.locator('[data-testid="party-start"]').click({ timeout: WAIT_TIMEOUT });
     await P.locator('[data-testid="party-game"]').waitFor({ state: 'visible', timeout: 20_000 });
@@ -225,8 +221,8 @@ async function main() {
     await emitAck(J3, 'party:join', { roomCode: codeD });
     await emitAck(J4, 'party:join', { roomCode: codeD });
     await sleep(400);
-    await emitAck(J3, 'party:toggle_ready', {});
-    await emitAck(J4, 'party:toggle_ready', {});
+    await emitAck(J3, 'party:toggle_ready');
+    await emitAck(J4, 'party:toggle_ready');
     await Q.locator('[data-testid="party-start"]').click({ timeout: WAIT_TIMEOUT });
     await Q.locator('[data-testid="party-game"]').waitFor({ state: 'visible', timeout: 20_000 });
 

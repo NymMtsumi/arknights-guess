@@ -41,10 +41,10 @@ jobs:
           python-version: '3.12'
 
       - name: 检查上游并同步
-        run: python scripts/auto-update.py --apply
+        run: python scripts/data/auto-update.py --apply
 
       - name: 自检（两文件一致性 + schema）
-        run: python scripts/auto-update.py --validate
+        run: python scripts/data/auto-update.py --validate
 
       - name: 提交并推送（仅当确有变更）
         env:

@@ -1,10 +1,7 @@
 import type { Enemy, EnemyDifficulty, EnemyGuessComparisons, EnemyGuessResult, GuessStatus } from '@/types/enemy';
-import { enemyDailySeed, enemySeededRandom } from './enemy-utils';
 import { pinyin } from 'pinyin-pro';
-import enemiesData from '@/data/enemy-characters.json';
 
 // 预计算拼音索引（模块级缓存，仅计算一次）
-const allEnemies: Enemy[] = enemiesData as Enemy[];
 const pinyinCache = new Map<number, { py: string; initials: string }>();
 function getEnemyPinyin(e: Enemy): { py: string; initials: string } {
   const cached = pinyinCache.get(e.id);
@@ -31,15 +28,6 @@ export function getEnemyPoolByDifficulty(enemies: Enemy[], difficulty: EnemyDiff
     default:
       return enemies;
   }
-}
-
-/** 每日目标：基于 UTC 日期确定性选择 */
-export function pickDailyEnemy(enemies: Enemy[], difficulty: EnemyDifficulty): Enemy {
-  const pool = getEnemyPoolByDifficulty(enemies, difficulty);
-  if (pool.length === 0) throw new Error('pickDailyEnemy: no enemies available');
-  const rng = enemySeededRandom(enemyDailySeed());
-  for (let i = 0; i < 5; i++) rng();
-  return pool[Math.floor(rng() * pool.length)];
 }
 
 // ===== 属性对比函数 =====

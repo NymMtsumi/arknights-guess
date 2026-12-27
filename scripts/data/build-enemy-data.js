@@ -4,12 +4,11 @@
  * 数据源：PRTS wiki — https://prts.wiki/index.php?title=敌人一览/数据&action=raw&ctype=application/json
  *
  * 输出：
- *   server/enemy-characters.json   — 后端加载
  *   src/data/enemy-characters.json — 前端打包
  *
  * 用法：
- *   node scripts/build-enemy-data.js              # 从 PRTS 在线拉取
- *   node scripts/build-enemy-data.js --local      # 使用本地 scripts/enemy_data.json
+ *   node scripts/data/build-enemy-data.js              # 从 PRTS 在线拉取
+ *   node scripts/data/build-enemy-data.js --local      # 使用本地 scripts/data/enemy_data.json
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -17,7 +16,7 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const ROOT = resolve(__dirname, '..');
+const ROOT = resolve(__dirname, '../..');
 
 // 种类重新分组 → 提升区分度（原始 62% 集中在"其他"）
 const RACE_GROUP_MAP = {
@@ -37,13 +36,6 @@ const RACE_GROUP_MAP = {
 
 // 评级序列（用于游戏引擎的"相邻=黄色"判断）
 const RATING_ORDER = ['SS', 'S+', 'S', 'A+', 'A', 'B+', 'B', 'C', 'D', 'E'];
-
-// 地位全称 → 简称（前端显示用）
-const LEVEL_SHORT = {
-  '普通': '普通',
-  '精英': '精英',
-  '领袖': '领袖',
-};
 
 /**
  * 去除 HTML 标签，提取纯文本
@@ -122,7 +114,7 @@ async function main() {
 
   if (useLocal) {
     console.log('[enemy-data] Loading local data...');
-    const localPath = resolve(ROOT, 'scripts', 'enemy_data.json');
+    const localPath = resolve(__dirname, 'enemy_data.json');
     rawData = JSON.parse(readFileSync(localPath, 'utf-8'));
   } else {
     console.log('[enemy-data] Fetching from PRTS API...');
@@ -166,10 +158,6 @@ async function main() {
 
   // 输出 JSON
   const payload = JSON.stringify(deduped, null, 2);
-
-  const serverPath = resolve(ROOT, 'server', 'enemy-characters.json');
-  writeFileSync(serverPath, payload, 'utf-8');
-  console.log(`[enemy-data] Written ${deduped.length} enemies → server/enemy-characters.json`);
 
   const clientPath = resolve(ROOT, 'src', 'data', 'enemy-characters.json');
   writeFileSync(clientPath, payload, 'utf-8');

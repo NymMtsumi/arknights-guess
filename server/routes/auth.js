@@ -48,7 +48,7 @@ function isValidEmailFormat(email) {
   return true;
 }
 
-export function registerAuthRoutes({ app, db, signToken, verifyToken, requireAuth, checkRateLimit, transporter, SITE_URL, getClientIP }) {
+export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit, transporter, SITE_URL }) {
 
   // ===== POST /api/register =====
   async function handleRegister(req, res, ip) {

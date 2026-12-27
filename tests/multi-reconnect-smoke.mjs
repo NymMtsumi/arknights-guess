@@ -36,7 +36,6 @@
 //   r5 重连后**仍能继续猜**（修复前：multi:guess 静默 return）
 //   r6 **第二次 reconnect_room 依旧返回 reconnect_state**（幂等；修复前同样超时）
 //
-// ⚠️ 未接入 scripts/smoke-all.sh（新增文件，不擅自改部署 gate）。
 // 纯 socket、无浏览器、无 build 依赖，可直接跑：
 //   node tests/multi-reconnect-smoke.mjs
 
@@ -104,10 +103,10 @@ async function main() {
     B.emit('join_room', { code, playerName: '重连乙' });
     await waitFor(() => bBuf.round_start.length >= 1, { desc: 'B round_start' });
 
-    // 挑一个大概率不是谜底的干员（谜底来自 easy 池，这里从池尾取，命中概率极低）
-    const pool = chars.filter((c) => c.popularity === 'hot' || c.rarity >= 6);
-    const probe = (n) => chars[chars.length - 1 - n].name;
-    const g1 = probe(0);
+    // 从简单题库外选两名干员，避免随机猜中导致重连测试提前结束。
+    const misses = chars.filter(c => c.popularity !== 'hot' && c.rarity < 6);
+    if (misses.length < 2) throw new Error('简单题库外不足两名干员');
+    const [g1, g2] = misses.slice(0, 2).map(c => c.name);
     B.emit('multi:guess', { name: g1 });
     await waitFor(() => bBuf.guess_result.length >= 1, { desc: 'B guess_result #1' });
     const first = bBuf.guess_result[0];
@@ -145,7 +144,6 @@ async function main() {
 
     // ══════════════ 重连后还能不能玩 ══════════════
     console.log('\n[r5] 重连后仍能继续猜');
-    const g2 = probe(1);
     B2.emit('multi:guess', { name: g2 });
     let afterGuess = null;
     try {

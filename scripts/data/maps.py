@@ -2,9 +2,7 @@
 """干员数据映射表（单一事实源）。
 
 职业/子职业/阵营/星级/种族 的「游戏 id → 中文/英文」转换。
-同时被两处引用，改映射只需改这里：
-  - scripts/convert-characters.py   （一次性 base 构建，读 character_table_raw.json）
-  - scripts/auto-update.py          （增量自动同步，PRTS enrich 兜底依赖这些映射）
+供 scripts/data/auto-update.py 在增量同步时使用。
 
 映射缺失时统一回退为「raw id 原样返回」，并在调用方打印 WARNING，
 提示维护者到本文件补充新条目。

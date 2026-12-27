@@ -36,9 +36,10 @@ PROJECT_CREDENTIALS.md
 HANDOFF-CONFIDENTIAL.md
 
 # 内部运维文档 —— 含服务器地址/项目路径/密钥位置，不进公开仓库。
-# ⚠️ 只挡新增，已有的历史提交仍需单独处理（见仓库 README 的说明）。
+# ⚠️ 只挡新增，已有的历史提交仍需单独处理。
 /CLAUDE.md
 /HANDOFF.md
+/ops-private/
 /REQUIREMENTS.md
 
 # vercel
@@ -47,8 +48,9 @@ HANDOFF-CONFIDENTIAL.md
 # typescript
 *.tsbuildinfo
 
-# raw game data (14MB, not needed for build)
+# raw data and local tools
 scripts/character_table_raw.json
+scripts/data/enemy_data.json
 cloudflared-linux-amd64
 
 # OpenNext
@@ -65,6 +67,8 @@ cloudflared-linux-amd64
 *.db-wal
 *.db-journal
 data.db.bak-*
+/backups/
+/.backup-stage-*/
 
 # session exports (too large, not code)
 session-user-messages.md
@@ -91,10 +95,10 @@ __pycache__/
 #      - tests/_dns-preload.cjs  沙箱 DNS 垫片（本地 MX 校验假失败的规避）
 #      - tests/_ts-load.mjs      直接加载 .ts 模块的加载器
 #        （依赖它的有两处：tests/turtle-store-test.mjs，以及 review gate 的哨兵
-#          scripts/check-attr-contract.mjs —— 漏放行会让**部署 gate 自己**在 CI 上挂掉）
+#          scripts/checks/check-attr-contract.mjs —— 漏放行会让**部署 gate 自己**在 CI 上挂掉）
 /tests/_*.mjs
 !/tests/_ts-load.mjs
 
-# 人机隔离哨兵自测的临时沙盒（scripts/check-bot-isolation-selftest.mjs 每次跑完即删；
+# 人机隔离哨兵自测的临时沙盒（scripts/checks/check-bot-isolation-selftest.mjs 每次跑完即删；
 # 这行是兜底 —— 脚本中途被 Ctrl-C 掉时不留脏文件给 git status）
 /.bot-isolation-selftest/

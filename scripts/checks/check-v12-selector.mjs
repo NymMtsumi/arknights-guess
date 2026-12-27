@@ -15,7 +15,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const V12 = join(ROOT, 'src/app/v12.css');
 const GLOBALS = join(ROOT, 'src/app/globals.css');
 const LAYOUT = join(ROOT, 'src/app/layout.tsx');

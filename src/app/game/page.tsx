@@ -11,8 +11,8 @@ import { RulesDialog } from '@/components/RulesDialog';
 import { Footer } from '@/components/Footer';
 import { ScrollSlider } from '@/components/ScrollSlider';
 import { useGameStore } from '@/stores/game-store';
-import { useEnemyStore } from '@/stores/enemy-store';
-import { searchEnemies } from '@/lib/enemy-engine';
+import { ENEMY_MAX_GUESSES, useEnemyStore } from '@/stores/enemy-store';
+import { getEnemyPoolByDifficulty, searchEnemies } from '@/lib/enemy-engine';
 import { useI18n } from '@/lib/i18n';
 import { saveGameStats } from '@/lib/stats';
 import { getServerUrl, getPlayerKey } from '@/lib/auth';
@@ -25,7 +25,14 @@ const enemies = enemiesData as Enemy[];
 
 type GameMode = 'operator' | 'enemy';
 
-const DIFFICULTY_GUESSES: Record<EnemyDifficulty, number> = { easy: 15, normal: 15, hard: 15 };
+const ENEMY_LEVELS = ([
+  { key: 'easy', label: '简单', color: 'var(--success)', pool: '领袖', icon: '🌱' },
+  { key: 'normal', label: '普通', color: 'var(--warning)', pool: '领袖+精英', icon: '⚔️' },
+  { key: 'hard', label: '困难', color: 'var(--danger)', pool: '全部单位', icon: '💀' },
+] as const).map(level => ({
+  ...level,
+  count: getEnemyPoolByDifficulty(enemies, level.key).length,
+}));
 
 /** 评级 → V12 语义格类（正确 / 接近 / 失准），配色由 .gcell.ok/.warn/.no 提供 */
 const RATING_CLASS: Record<GuessStatus, string> = {
@@ -382,7 +389,7 @@ export default function GamePage() {
             <div>
               <h1>{isEnemy ? '⚔️ 敌方单位猜谜' : t('menu.classic')}</h1>
               <p className="sub">
-                {isEnemy ? '基于 PRTS 数据 · 1674 个敌方单位 · 11 个属性维度' : t('selectDifficulty')}
+                {isEnemy ? `基于 PRTS 数据 · ${enemies.length} 个敌方单位 · ${ENEMY_COLUMNS.length - 1} 个属性维度` : t('selectDifficulty')}
               </p>
             </div>
           </div>
@@ -407,18 +414,14 @@ export default function GamePage() {
           ) : (
             // Enemy difficulties
             <div className="stats stats-3" style={{ marginTop: '16px' }}>
-              {([
-                { key: 'easy' as EnemyDifficulty, label: '简单', color: 'var(--success)', pool: '230 个领袖', guesses: 15, icon: '🌱' },
-                { key: 'normal' as EnemyDifficulty, label: '普通', color: 'var(--warning)', pool: '938 个领袖+精英', guesses: 15, icon: '⚔️' },
-                { key: 'hard' as EnemyDifficulty, label: '困难', color: 'var(--danger)', pool: '1674 个全部单位', guesses: 15, icon: '💀' },
-              ]).map(d => (
+              {ENEMY_LEVELS.map(d => (
                 <button key={d.key} onClick={() => handleEnStart(d.key)} data-testid="solo-diff-card" className="menu-card" style={{
                   '--menu-color': d.color, cursor: 'pointer', textAlign: 'left',
                 } as React.CSSProperties}>
                   <span className="menu-icon">{d.icon}</span>
                   <span style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span className="menu-label">{d.label}</span>
-                    <span className="menu-description">{d.pool} · {d.guesses} 次猜测</span>
+                    <span className="menu-description">{d.count} 个{d.pool} · {ENEMY_MAX_GUESSES[d.key]} 次猜测</span>
                   </span>
                 </button>
               ))}
@@ -611,7 +614,6 @@ export default function GamePage() {
                 onGuess={handleOpGuess}
                 disabled={status !== 'playing'}
                 guessedIds={guessedIds as Set<string>}
-                target={target as import('@/types/character').Character | null}
                 remainingGuesses={remainingGuesses}
               />
             </div>

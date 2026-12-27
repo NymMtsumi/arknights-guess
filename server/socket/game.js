@@ -43,7 +43,7 @@ export function registerGameHandlers({
     room._roundStartAt = Date.now();
     // 跟踪本回合每位玩家的状态
     room._roundPlayers = new Map();
-    for (const [sid, p] of room.players) {
+    for (const sid of room.players.keys()) {
       room._roundPlayers.set(sid, { guessed: false, exhausted: false, surrendered: false, guessChain: [], colorRows: [], alterFlags: [] });
     }
 
@@ -514,7 +514,7 @@ export function registerGameHandlers({
     });
 
     // === surrender_round ===
-    socket.on('surrender_round', (data) => {
+    socket.on('surrender_round', () => {
       try {
       const room = rooms.get(socket.data.roomCode);
       if (!room || room.finished || room.roundSettled) return;

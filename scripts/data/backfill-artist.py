@@ -27,9 +27,9 @@
 与现有文件**字节精确相等**（237072 bytes），所以 diff 只会是新增的 artist 行。
 
 用法:
-  python scripts/backfill-artist.py --from /tmp/skin_table.json          # 用本地副本
-  python scripts/backfill-artist.py --proxy http://127.0.0.1:10090      # 自行下载
-  python scripts/backfill-artist.py --from ... --dry-run                # 只看统计不写
+  python scripts/data/backfill-artist.py --from /tmp/skin_table.json          # 用本地副本
+  python scripts/data/backfill-artist.py --proxy http://127.0.0.1:10090      # 自行下载
+  python scripts/data/backfill-artist.py --from ... --dry-run                # 只看统计不写
 """
 
 import argparse
@@ -41,7 +41,7 @@ import urllib.request
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 SKIN_TABLE_URL = (
     "https://raw.githubusercontent.com/Kengxxiao/ArknightsGameData"

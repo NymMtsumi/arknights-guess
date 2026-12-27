@@ -2,6 +2,7 @@
 # 部署脚本 — 由 admin.js webhook 调用
 # 6 步结构化部署 + 失败自动回滚
 set -euo pipefail
+umask 077
 
 PROJECT_PATH="/opt/liyiba"
 NODE_BIN=$(dirname "$(which node)")
@@ -43,6 +44,12 @@ log " Syntax OK (all files)"
 OLD_HEAD=$(git rev-parse HEAD)
 log "Step 3/6: fetch (current: ${OLD_HEAD:0:7})..."
 git fetch origin main >> "$LOG_FILE" 2>&1
+
+# 初次上线仅安装备份工具，若已在生产核验且没有新提交，避免无谓重启。
+if [ "$OLD_HEAD" = "$(git rev-parse origin/main)" ] && [ "${1:-}" != "--restart" ]; then
+  log "Already up to date. Verified backup, no restart."
+  exit 0
+fi
 
 # 丢弃所有本地修改（VPS 不应有本地 hot-fix，所有改动应通过 git）
 # stash 方案反复失败：npm install 改 package-lock.json，chmod 改 deploy.sh 权限

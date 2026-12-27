@@ -1,3 +1,4 @@
+import { ROUND_TIME } from '../../shared/game-rules.js';
 // 用户路由：me, sync, link-player-key, update-profile, send-verification, guest-identity, heartbeat, history
 import { randomBytes, createHash } from 'node:crypto';
 import { sanitizeString, parseCookies, parseBody, jsonResponse, deriveGuestName, parseLocale, generateKey, normalizeTimestamp, getSmtpSender } from '../utils.js';
@@ -108,10 +109,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
           const pkConflict = db.prepare('SELECT id FROM users WHERE player_key = ? AND id != ?').get(player_key, auth.userId);
           if (!pkConflict) {
             // 唯一约束守卫见 db.js:backfillGamesUserId 的注释
-            const changes = backfillGamesUserId(db, auth.userId, player_key);
-            if (changes > 0) {
-              console.log(`[sync] backfilled user_id=${auth.userId} for ${changes} games from pk=${player_key.slice(0, 10)}`);
-            }
+            backfillGamesUserId(db, auth.userId, player_key);
           }
         }
       } else {
@@ -219,10 +217,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
       const pkConflict = db.prepare('SELECT id FROM users WHERE player_key = ? AND id != ?').get(oldPk, auth.userId);
       if (!pkConflict) {
         // 唯一约束守卫见 db.js:backfillGamesUserId 的注释
-        const changes = backfillGamesUserId(db, auth.userId, oldPk);
-        if (changes > 0) {
-          console.log(`[link-pk] backfilled user_id=${auth.userId} for ${changes} games from pk=${oldPk.slice(0, 10)}`);
-        }
+        backfillGamesUserId(db, auth.userId, oldPk);
       }
       return jsonResponse(res, { success: true, player_key: finalPk });
     }
@@ -235,8 +230,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
         return jsonResponse(res, { error: '该游戏数据已绑定其他账户' }, 409);
       }
       // 唯一约束守卫见 db.js:backfillGamesUserId 的注释
-      const backfilled = backfillGamesUserId(db, auth.userId, oldPk);
-      console.log(`[link-pk] user=${auth.userId} backfilled ${backfilled} ownerless games from pk=${oldPk.slice(0, 10)}`);
+      backfillGamesUserId(db, auth.userId, oldPk);
       return jsonResponse(res, { success: true, player_key: currentUser.player_key });
     }
 
@@ -377,10 +371,10 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
         html: `<div style="max-width:480px;margin:0 auto;font-family:sans-serif"><h2>验证你的邮箱</h2><p>感谢注册！点击下方按钮验证你的邮箱地址：</p><a href="${verifyLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold">验证邮箱</a><p style="color:#666;margin-top:20px;font-size:0.85rem">或者复制此链接到浏览器：<br>${verifyLink}</p><p style="color:#999;font-size:0.8rem">此链接1小时内有效。如果你没有注册此账号，请忽略此邮件。</p><p style="color:#999;font-size:0.8rem;margin-top:12px">如果未收到邮件，请检查垃圾邮件箱。</p></div>`,
       });
       return jsonResponse(res, { ok: true, message: '验证邮件已发送' });
-    } catch (err) {
+    } catch {
       // 邮件发送失败 → 清理验证记录（与注册流程一致）
       db.prepare('DELETE FROM email_verifications WHERE user_id = ?').run(auth.userId);
-      console.error('[send-verification] email error:', err.message);
+      console.error('[send-verification] email delivery failed');
       return jsonResponse(res, { error: '邮件发送失败，请稍后再试' }, 500);
     }
   }
@@ -398,14 +392,12 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
 
     if (guestKey && typeof guestKey === 'string' && guestKey.startsWith('g_') && guestKey.length > 10) {
       const displayName = deriveGuestName(guestKey, locale);
-      console.log(`[guest] existing key=${guestKey.slice(0, 10)} name=${displayName}`);
       return jsonResponse(res, { key: guestKey, displayName });
     }
 
     guestKey = 'g_' + randomBytes(12).toString('base64url');
     const displayName = deriveGuestName(guestKey, locale);
     const cookieHeader = `guest_id=${guestKey}; SameSite=Lax; Secure; Path=/; Max-Age=94608000; HttpOnly`;
-    console.log(`[guest] new key=${guestKey.slice(0, 10)} name=${displayName}`);
     return jsonResponse(res, { key: guestKey, displayName }, 200, {
       'Set-Cookie': cookieHeader,
     });
@@ -505,7 +497,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
               base.custom = {
                 attributes: Array.isArray(md.attributes) ? md.attributes : [],
                 maxGuesses: typeof md.maxGuesses === 'number' ? md.maxGuesses : 8,
-                roundTime: typeof md.roundTime === 'number' ? md.roundTime : 120000,
+                roundTime: typeof md.roundTime === 'number' ? md.roundTime : ROUND_TIME,
                 difficulty: typeof md.difficulty === 'string' ? md.difficulty : (r.difficulty || 'hard'),
               };
             }

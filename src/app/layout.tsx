@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { Providers } from "./providers";
-import { VersionCheck } from "@/components/VersionCheck";
 import { HistoryInit } from "@/components/HistoryInit";
 import "./globals.css";
 
@@ -67,7 +66,6 @@ export default function RootLayout({
         <Script id="redirect-pages-dev" strategy="beforeInteractive">
           {`if(location.hostname==='arknights-guess.pages.dev')location.replace('https://www.arknights-guess.online'+location.pathname+location.search)`}
         </Script>
-        <VersionCheck />
         <HistoryInit />
         <Providers>{children}</Providers>
       </body>

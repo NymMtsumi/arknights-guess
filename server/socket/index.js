@@ -1,13 +1,16 @@
+import { draining } from '../services/drain.js';
 // Socket.IO 初始化、身份中间件、在线追踪
 import { Server } from 'socket.io';
-import { parseCookies, deriveGuestName, parseLocale, getAllowedOrigins } from '../utils.js';
+import { parseCookies, deriveGuestName, parseLocale, isAllowedOrigin } from '../utils.js';
 import { backfillGamesUserId } from '../db.js';
 
 export function createSocketServer(http, { db, verifyToken, generateKey }) {
-  const allowedOrigins = getAllowedOrigins();
-
+  const preview = process.env.APP_PREVIEW === '1';
+  const allow = origin => !origin || isAllowedOrigin(origin);
   const io = new Server(http, {
-    cors: { origin: allowedOrigins },
+    cors: { origin: (origin, done) => done(null, allow(origin)) },
+    // WebSocket 升级不走浏览器 CORS 预检，必须在握手处单独检查。
+    allowRequest: (req, done) => done(null, !draining() && allow(req.headers.origin)),
     pingInterval: 5000,
     pingTimeout: 15000,
   });
@@ -15,8 +18,8 @@ export function createSocketServer(http, { db, verifyToken, generateKey }) {
   // ===== 身份中间件 =====
   io.use((socket, next) => {
     // 优先使用 JWT token 进行身份认证（防止 pk 冒充）
-    const authToken = socket.handshake.auth?.token;
-    const cookies = parseCookies(socket.handshake.headers.cookie || '');
+    const authToken = !preview && socket.handshake.auth?.token;
+    const cookies = preview ? {} : parseCookies(socket.handshake.headers.cookie || '');
     const cookiePk = typeof cookies.player_key === 'string' && cookies.player_key.startsWith('p_') ? cookies.player_key : null;
 
     if (authToken && typeof authToken === 'string') {
@@ -54,10 +57,7 @@ export function createSocketServer(http, { db, verifyToken, generateKey }) {
               try {
                 // 唯一约束守卫见 db.js:backfillGamesUserId 的注释
                 // （回填抛错会被外层 catch 吞掉 → 静默降级为游客登录）
-                const changes = backfillGamesUserId(db, user.id, cookiePk);
-                if (changes > 0) {
-                  console.log(`[socket] backfilled user_id=${user.id} for ${changes} games from cookie pk=${cookiePk.slice(0, 10)}`);
-                }
+                backfillGamesUserId(db, user.id, cookiePk);
               } catch (err) {
                 console.error('[socket] backfill games failed:', err.message);
               }

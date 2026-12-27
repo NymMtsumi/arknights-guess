@@ -1,4 +1,5 @@
 // 工具函数模块
+import { previewOrigin } from './services/preview.js';
 import { createHash, randomBytes } from 'node:crypto';
 
 // CORS 允许的来源（与 socket/index.js 保持一致）
@@ -8,10 +9,15 @@ export function getAllowedOrigins() {
     ? process.env.ALLOWED_ORIGINS.split(',').map(s => s.trim())
     : ['https://www.arknights-guess.online', 'https://arknights-guess.pages.dev', 'http://localhost:3000'];
 }
-export function getCorsOrigin(requestOrigin) {
-  const origins = getAllowedOrigins();
-  if (requestOrigin && origins.includes(requestOrigin)) return requestOrigin;
-  return origins[0] || 'https://www.arknights-guess.online';
+export function isAllowedOrigin(origin) {
+  if (process.env.APP_PREVIEW === '1') return previewOrigin(origin);
+  return !previewOrigin(origin) && getAllowedOrigins().includes(origin);
+}
+
+export function getCorsOrigin(origin) {
+  if (origin && isAllowedOrigin(origin)) return origin;
+  if (process.env.APP_PREVIEW === '1') return 'https://preview.arknights-guess.pages.dev';
+  return getAllowedOrigins()[0] || 'https://www.arknights-guess.online';
 }
 
 // 输入清理：trim 所有字符串，强制最大长度
@@ -82,7 +88,7 @@ export function csrfReject(req) {
   if (CSRF_SAFE_METHODS.has(req.method)) return null;
 
   const origin = req.headers.origin;
-  if (origin && !getAllowedOrigins().includes(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
     return `来源不被允许：${origin}`;
   }
 
@@ -139,6 +145,8 @@ export function jsonResponse(res, data, status = 200, extraHeaders = {}) {
   const body = JSON.stringify(data);
   const headers = {
     'Content-Type': 'application/json',
+    'Vary': 'Origin',
+    'Cache-Control': 'no-store',
     'Access-Control-Allow-Origin': getCorsOrigin(res._requestOrigin || null),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS, PATCH, DELETE',
     // 与 server/index.js 的 OPTIONS 预检保持逐字一致（含 X-Player-Key）：
@@ -148,6 +156,7 @@ export function jsonResponse(res, data, status = 200, extraHeaders = {}) {
     'Content-Length': Buffer.byteLength(body),
     ...extraHeaders,
   };
+  if (process.env.APP_PREVIEW === '1') delete headers['Set-Cookie'];
   res.writeHead(status, headers);
   res.end(body);
 }

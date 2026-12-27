@@ -1,154 +1,96 @@
-name: 自动部署到 VPS
-
+name: 站点检查与发布
 on:
   push:
-    branches: [main]
-    paths:
-      - 'server/**'
-      - 'src/**'
-      - 'tests/**'
-      - 'scripts/**'
-      - 'public/**'                 # 图标等静态资源直接进产物，改了必须过哨兵
-      - 'package.json'
-      - 'package-lock.json'
-      # ⚠️ 构建配置必须列进来：改了它们同样会被 Cloudflare Pages 构建上线，
-      #    但漏在这里 = 本 workflow 根本不触发 = **两道 gate 全部绕过**。
-      #    历史漏项就是这一组（next.config / tsconfig / postcss）。
-      - 'next.config.ts'
-      - 'tsconfig.json'
-      - 'postcss.config.mjs'
-      # `.node-version` 是 **Cloudflare Pages 读的**构建环境 Node 版本（本地的 nvm/fnm 也读它）。
-      # 改它 = 换个 Node 版本重新构建上线，但漏在这里 = 本 workflow 不触发 = 两道 gate 全绕过。
-      # 注意两个 job 里的 `node-version: 22` 是**写死的**，不读这个文件 —— 所以 gate 跑的版本
-      # 与 Pages 构建的版本可能不同，改动它更要过一次 gate。
-      - '.node-version'
-      # `.gitattributes` 决定两份 roster 以什么换行检出，而 review gate 的
-      # check-characters.mjs 断言的正是它们的**字节**。改它等于改被断言的对象，必须过 gate。
-      - '.gitattributes'
-      - '.github/workflows/**'      # gate 自身的改动也要过一次（改错了能立刻发现）
-      # 全模块测试横跨前后端：src/** 变更也跑冒烟（集成校验），
-      # 但只有 server/** 变更才真正触发后端部署（见 deploy job 的 paths-filter）。
+    branches: ['**']
+  pull_request:
   workflow_dispatch:
 
-# 防止并发部署导致 git/npm 竞态
+permissions:
+  contents: read
+
+# main 发布串行，分支只运行测试，不接触发布凭据。
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # ── 前置 gate：全模块冒烟测试（跑通 checklist 才允许部署）──
+  files:
+    uses: ./.github/workflows/check-db.yml
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run lint
+      - run: npm run check:sort
+      - run: npm run db:plan
+      - name: 检查运维脚本语法
+        run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-
-      - name: 安装 Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
         with:
-          node-version: 22
-          cache: npm
-
-      - name: 安装依赖
-        run: npm ci
-
-      - name: 安装 Playwright Chromium
-        run: npx playwright install --with-deps chromium
-
-      - name: 全模块冒烟测试（认证/管理/单人/多人/派对）
-        run: bash scripts/smoke-all.sh
-
-  # ── 静态审查 gate：类型 + 服务端语法（共同开发者直接推送也强制过）──
-  review:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
-
-      - name: 安装 Node
-        uses: actions/setup-node@v4
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .node-version
           cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run smoke:all
 
-      - name: 安装依赖
-        run: npm ci
-
-      - name: 前端类型检查
-        run: npx tsc --noEmit
-
-      - name: 服务端语法检查
-        run: find server -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
-
-      - name: 干员数据一致性检查
-        # server/characters.json 与 src/data/characters.json 必须字节一致（手动改动也拦）
-        run: node scripts/checks/check-characters.mjs
-
-      - name: V12 选择器哨兵
-        # v12.css 的应用层选择器必须保持 html[data-ui="v12"] .ui-v12；
-        # 被简化成 .ui-v12 会因特异性打平而整块静默失效（不报错），故机器把关
-        run: node scripts/checks/check-v12-selector.mjs
-
-      - name: i18n 键哨兵
-        # 两份语言文件的键集合必须一致（缺一边 = 该语言下直接显示原始键名）；
-        # 顺带报出死键。只加了脚本没接进 CI 的话，等于没加。
-        run: node scripts/checks/check-i18n-keys.mjs
-
-      - name: 词条契约哨兵
-        # 前后端词条清单必须逐字同序，且 colorRows 的槽位下标两侧对齐
-        # （row[1..9] 标准词条 / row[10] artist）。错位的表现是「格子颜色不对」
-        # 而不是报错，尤其前后端分别部署时无法靠 review 看出来，故机器把关。
-        run: node scripts/checks/check-attr-contract.mjs
-
-      - name: 人机隔离哨兵
-        # 人机对战是纯客户端玩法，谜底就在同一进程的内存里 —— 「人机读不到答案」
-        # 只能靠结构保证。破坏它是**静默且看起来像优化**的，而且**两个方向都静默**：
-        #   · 把 target 传进 botPick → 候选集从 429 收到 1，准确率直奔 100%；
-        #   · 把反馈行换成「常量」或「答案自己比自己」→ 候选集塌到 1 人**且真答案掉出去**，
-        #     人机从此稳定猜错（面板上只是「突然变笨」）。
-        # 两个方向面板上都无异常，故机器把关（七条不变量，见脚本文件头）。
-        run: node scripts/checks/check-bot-isolation.mjs
-
-      - name: 人机隔离哨兵 —— 自测
-        # 上面那条哨兵是靠**正则结构**（不是运行时行为）来保证隔离的，它自己的正确性
-        # 没有运行时能证伪 —— 正则写松了会静默漏报（第 2 轮审查就抓出过：`\btarget\b`
-        # 漏掉 `targetId`/`myTarget`/`Target`/`_target` 四种写法）。故把反事实对照固化在这里：
-        # 33 个用例（第 3 轮从 20 扩到 33，补了那六个实测过的绕过），每条不变量都有「故意写坏 → 必须红」，M2/M3/M4 与注释剥除另有
-        # 「合法重构 → 必须绿」的假阳性对照。改 check-bot-isolation.mjs 后必须重跑。
-        run: node scripts/checks/check-bot-isolation-selftest.mjs
-
-  # ── 部署（仅在冒烟 + 审查通过 + 有服务端变更时；手动触发则强制部署）──
   deploy:
-    needs: [smoke, review]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [files, review, smoke]
     runs-on: ubuntu-latest
+    timeout-minutes: 85
     steps:
-      - name: 检出代码
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: 检测服务端变更
-        id: changes
-        uses: dorny/paths-filter@v3
+          persist-credentials: false
+      - uses: actions/setup-node@v4
         with:
-          filters: |
-            server:
-              - 'server/**'
-              - 'package.json'
-              - 'package-lock.json'
-
-      - name: 触发 VPS 部署
-        if: steps.changes.outputs.server == 'true' || github.event_name == 'workflow_dispatch'
-        env:
-          # Domain dependency: ws.arknights-guess.online → VPS nginx → Node :3001
-          # Override via vars.DEPLOY_WEBHOOK_URL in repo settings if domain changes
-          DEPLOY_WEBHOOK_URL: ${{ vars.DEPLOY_WEBHOOK_URL || 'https://ws.arknights-guess.online/api/deploy' }}
+          node-version-file: .node-version
+      - name: 与实际运行版本比较，跳过仅前端改动
+        id: release
         run: |
-          curl -fsS --retry 3 --max-time 30 -X POST "$DEPLOY_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -d "{\"token\": \"${{ secrets.DEPLOY_TOKEN }}\"}" \
-            || { echo "::error::Deploy webhook failed"; exit 1; }
-          echo ""
-          echo "✅ 部署触发完成"
+          set -euo pipefail
+          live=$(curl -fsS --retry 2 --max-time 12 https://ws.arknights-guess.online/api/version | jq -r '.commit // "unknown"')
+          if [[ "$live" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$live" "$GITHUB_SHA" &&
+             git diff --quiet "$live" "$GITHUB_SHA" -- server shared scripts/ops scripts/heartbeat.sh scripts/health-check.sh scripts/checks/check-server.mjs package.json package-lock.json .node-version; then
+            echo "api=$live" >>"$GITHUB_OUTPUT"
+          else
+            echo 'deploy=true' >>"$GITHUB_OUTPUT"
+            echo "api=$GITHUB_SHA" >>"$GITHUB_OUTPUT"
+          fi
+      - name: 请求部署指定提交
+        if: steps.release.outputs.deploy == 'true'
+        env:
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: |
+          node --input-type=module <<'JS'
+          const token = process.env.DEPLOY_TOKEN;
+          if (!token) throw new Error('未配置发布凭据');
+          const res = await fetch('https://ws.arknights-guess.online/api/deploy', {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000),
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ token, commit: process.env.GITHUB_SHA }),
+          });
+          if (!res.ok) throw new Error('发布请求失败 HTTP ' + res.status);
+          console.log('发布请求已受理，等待公网实际生效');
+          JS
+      - name: 验收网页、后端、数据版本与 WebSocket
+        env:
+          EXPECTED_API: ${{ steps.release.outputs.api }}
+        run: npm run health -- --web "$GITHUB_SHA" --backend "$EXPECTED_API" --attempts 220 --interval 20

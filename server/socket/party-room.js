@@ -2,16 +2,14 @@
 // ⚠️ 这里用 ALL_ATTR_KEYS（含可选的 artist）而不是 ATTR_KEYS：
 //    派对房是**自建房**，房主可选画师词条。ATTR_KEYS 保持不动 ——
 //    它是「标准房」的词条集，也是与前端 PARTY_ATTR_KEYS 的契约。
-import { ALL_ATTR_KEYS } from '../constants.js';
+import {
+  ALL_ATTR_KEYS, PARTY_MIN_PLAYERS as MIN_PLAYERS, PARTY_MAX_PLAYERS as MAX_PLAYERS,
+  PARTY_MAX_GUESSES as MAX_GUESSES, PARTY_ROUND_TIMES,
+} from '../../shared/game-rules.js';
 // 名次数组在下发前必须剥掉 playerKey（玩家凭证），见 stripPlayerKey 的注释
 import { stripPlayerKey } from './party-game.js';
 
 const DISCONNECT = 30_000;
-const MAX_PLAYERS = 8;
-const MIN_PLAYERS = 3;
-const MAX_GUESSES = 8;
-// 每局时长预设（秒，与前端 Lobby 一致；多人对战用毫秒常量，单位不同故不复用 constants.js）
-const PARTY_ROUND_TIMES = [60, 120, 180, 240, 300];
 
 // 由 playerKey 生成确定性 4 位数字昵称（弗一把式匿名房，取消自定义昵称）
 // playerKey 同一玩家跨重连稳定（登录用户派生自账号、游客存 localStorage），故昵称稳定。
@@ -87,7 +85,6 @@ export function createPartyRoomModule(deps) {
         if (p.dcTimer) { clearTimeout(p.dcTimer); p.dcTimer = null; }
         if (room.hostId === oldSid) room.hostId = socket.id;
         try { socket.join(room.code); } catch {}
-        console.log(`[party] re-key ${oldSid.slice(0,6)} -> ${socket.id.slice(0,6)} (房间${room.code})`);
         return p;
       }
     }
@@ -186,7 +183,6 @@ export function createPartyRoomModule(deps) {
       players: Array.from(room.players.entries()).map(([id, pl]) => ({ id, name: pl.name, ready: pl.ready })),
     });
     ackOk(ack, { roomCode: code });
-    console.log(`[派对] 创建房间 ${code} 房主=${room.players.get(socket.id)?.name}`);
   }
 
   // ===== 加入房间 =====
@@ -248,7 +244,6 @@ export function createPartyRoomModule(deps) {
       players: Array.from(room.players.entries()).map(([id, pl]) => ({ id, name: pl.name, ready: pl.ready })),
     });
     ackOk(ack, { roomCode: room.code });
-    console.log(`[派对] ${player.name} 加入房间 ${code} (${room.players.size}/${MAX_PLAYERS})`);
   }
 
   // ===== 等待室重连（party:join 命中房内玩家且房间未开始时走这里，含 MULTI_TAB 拒绝）=====
@@ -385,7 +380,6 @@ export function createPartyRoomModule(deps) {
 
     socket.emit('party:reconnect_state', state);
     ackOk(ack, { roomCode: room.code });
-    console.log(`[派对] ${foundPlayer.name} 重连到房间 ${code}`);
   }
 
   // ===== 切换准备 =====
@@ -600,7 +594,6 @@ export function createPartyRoomModule(deps) {
     player.identityKey = socket.data.identityKey;
 
     broadcast(room, 'party:player_disconnected', { playerId: socket.id, playerName: player.name });
-    console.log(`[party] 断线 ${player.name} sid=${socket.id.slice(0,6)} 房间${room.code} 现人数=${room.players.size}`);
 
     player.dcTimer = setTimeout(() => {
       handlePartyLeave(room, socket, true);
@@ -628,7 +621,6 @@ export function createPartyRoomModule(deps) {
       if (p.dcTimer) clearTimeout(p.dcTimer);
     }
     partyRooms.delete(room.code);
-    console.log(`[派对] 房间${room.code} 解散 原因=${reason}`);
   }
 
   // ===== 周期清理 =====

@@ -4,7 +4,7 @@ import { findCharByName, compareGuess, isAlterRelation } from '../game-engine.js
 import { sanitizeString } from '../utils.js';
 
 const REVEAL_TIME = 15_000;
-const MAX_GUESSES = 8;
+import { PARTY_MAX_GUESSES as MAX_GUESSES } from '../../shared/game-rules.js';
 const POINTS = [5, 3, 2, 1, 1, 1, 1, 1];
 
 // 异步定时器兜底：定时器回调若抛错，Node 进程会直接崩溃，统一 try/catch 隔离
@@ -20,7 +20,8 @@ function safeTick(fn, label) {
    同房任意玩家收到全房 pk 后就能顶替别人，所以下发给客户端的名次数组必须先过这一层。
    服务端内部存的 roundResults[].rankings 保留 playerKey，只在 emit 前剥。 */
 export function stripPlayerKey(r) {
-  const { playerKey, ...rest } = r;
+  const rest = { ...r };
+  delete rest.playerKey;
   return rest;
 }
 
@@ -84,7 +85,6 @@ export function createPartyGameModule(deps) {
     // 下发本回合实时状态（剩余次数 + 累计分），供前端渲染局内排行榜
     broadcastRoundStatus(room);
 
-    console.log(`[派对] 房间${room.code} 第${round}/${total}回合开始 目标=${room.target.name}`);
   }
 
   // ===== 回合实时状态（局内排行榜数据源：每人剩余次数/状态/累计分）=====
@@ -206,7 +206,6 @@ export function createPartyGameModule(deps) {
       isLastRound,
     });
 
-    console.log(`[派对] 房间${room.code} 第${round}回合结束`);
 
     if (isLastRound) {
       endPartyGame(room);
@@ -255,7 +254,6 @@ export function createPartyGameModule(deps) {
       if (entry && entry.type === 'party') { entry.type = 'idle'; entry.roomCode = null; }
     }
 
-    console.log(`[派对] 房间${room.code} 游戏结束 冠军=${champion?.playerName || '无'}`);
   }
 
   // ===== 检查是否全部完成 =====
@@ -328,7 +326,6 @@ export function createPartyGameModule(deps) {
         rank,
         guessCount: rp.guessCount,
       });
-      console.log(`[派对] ${player.name} 在第${rp.guessCount}次猜出 (第${rank}名)`);
       checkAllDone(room);
     } else {
       if (rp.guessCount >= (room.settings.maxGuesses ?? MAX_GUESSES)) {

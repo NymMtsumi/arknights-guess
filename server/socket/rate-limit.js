@@ -87,7 +87,7 @@ export function createRoomCodeGuard() {
       const vIp = perIp.check(rateKey(socket));
       if (vSocket.ok && vIp.ok) return false;
       const wait = Math.ceil(Math.max(vSocket.retryAfterMs, vIp.retryAfterMs) / 1000);
-      console.warn(`[socket] 限流 ${event} socket=${socket.id} ip=${rateKey(socket)}`);
+      console.warn(`[socket] 限流 ${event}`);
       emit(`操作过于频繁，请 ${wait} 秒后再试`);
       return true;
     },

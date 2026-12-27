@@ -1,0 +1,34 @@
+[Unit]
+Description=WebAG isolated guest preview
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/webag-preview/current
+ExecStart=/usr/bin/node --max-old-space-size=160 server/index.js
+Environment=APP_PREVIEW=1 NODE_ENV=production PORT=3102
+EnvironmentFile=/opt/webag-preview/current/release.env
+DynamicUser=yes
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+InaccessiblePaths=/opt/liyiba
+RestrictAddressFamilies=AF_UNIX AF_INET
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=320M
+CPUQuota=50%
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

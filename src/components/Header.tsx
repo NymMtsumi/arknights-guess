@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import { ThemeToggle } from './ThemeToggle';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { AuthDialog } from './AuthDialog';
+import { isPreview } from '@/config/endpoints';
 import { getUser, getServerUrl } from '@/lib/auth';
 
 // useLayoutEffect 在服务端预渲染时会告警（"does nothing on the server"），
@@ -14,7 +15,8 @@ import { getUser, getServerUrl } from '@/lib/auth';
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export function Header() {
-  const { t } = useI18n();
+  const { t, mounted } = useI18n();
+  const preview = mounted && isPreview();
   const router = useRouter();
   const [authOpen, setAuthOpen] = useState(false);
   const [guestName, setGuestName] = useState('');
@@ -66,9 +68,6 @@ export function Header() {
             {t('game.nameShort')}
           </span>
         </Link>
-        {/* 导航链接 */}
-        <nav style={{ display: 'flex', gap: '8px' }}>
-        </nav>
       </div>
 
       {/* 右侧：语言切换 + 主题切换 + Admin + 登录按钮 */}
@@ -93,8 +92,8 @@ export function Header() {
             ⚙️
           </Link>
         )}
-        <button
-          onClick={() => { user ? router.push('/profile') : setAuthOpen(true); }}
+        {!preview && <button
+          onClick={() => { if (user) router.push('/profile'); else setAuthOpen(true); }}
           style={{
             background: user ? 'var(--primary-soft)' : 'transparent',
             color: user ? 'var(--primary-strong)' : 'var(--text-light)',
@@ -107,11 +106,11 @@ export function Header() {
             whiteSpace: 'nowrap',
           }}
         >
-          {user ? user.username : (guestName || '登录')}
-        </button>
+          {user ? user.username : (guestName || t('auth.login'))}
+        </button>}
       </div>
 
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
+      {!preview && authOpen && <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />}
     </header>
   );
 }

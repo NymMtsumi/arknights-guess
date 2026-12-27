@@ -1,16 +1,19 @@
 // 明日方舟猜干员 — 服务器入口
 // 模块化架构：db → auth → routes + socket → http
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createTransport } from 'nodemailer';
 import Database from 'better-sqlite3';
-import { generateKey, getClientIP, jsonResponse, checkNicknameProfanity, getAllowedOrigins, csrfReject } from './utils.js';
+import { generateKey, getClientIP, jsonResponse, checkNicknameProfanity, getCorsOrigin, isAllowedOrigin, csrfReject } from './utils.js';
 import { initSchema } from './db.js';
 import { createAuth } from './auth.js';
 import { loadCharacters } from './characters.js';
-import { loadGameEngine } from './game-engine.js';
+import { draining } from './services/drain.js';
+import { previewAllowed } from './services/preview.js';
+import { commit, sendVersion, gameStats, sendHealth } from './services/status.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerUserRoutes } from './routes/user.js';
 import { registerGameRoutes } from './routes/game.js';
@@ -24,8 +27,12 @@ import { registerPartyHandlers } from './socket/party.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// ===== 环境变量加载 =====
-try {
+process.umask(0o077);
+const preview = process.env.APP_PREVIEW === '1';
+const testing = process.env.WEBAG_TEST === '1';
+
+// 预览和测试不能加载生产邮件、部署或数据库配置。
+if (!preview && !testing) try {
   const envPath = join(__dirname, '..', '.env');
   const envContent = readFileSync(envPath, 'utf-8');
   for (const line of envContent.split('\n')) {
@@ -57,7 +64,10 @@ process.on('unhandledRejection', (reason) => {
 });
 
 // ===== 配置 =====
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT || (preview ? 3102 : 3001));
+const development = process.env.NODE_ENV === 'development';
+const host = !preview && development ? undefined : '127.0.0.1';
+if (preview) process.env.JWT_SECRET = randomBytes(32).toString('hex');
 if (!process.env.JWT_SECRET) {
   if (process.env.NODE_ENV === 'development' && process.env.ALLOW_DEV_FALLBACK === '1') {
     // 仅本地开发 + 显式环境变量允许使用 dev 密钥（双重防护，防止 NODE_ENV 误设为 development）
@@ -76,12 +86,11 @@ if (!process.env.JWT_SECRET) {
     process.exit(1);
   }
 }
-const APP_VERSION = process.env.APP_VERSION || '2026-08-06-002';
-// 测试/CI 可通过 DB_PATH 覆盖数据库路径，生产默认 data.db（冒烟测试需要临时库，避免污染生产数据）
-const DB_PATH = process.env.DB_PATH || join(__dirname, '..', 'data.db');
+// 预览无论传入何种 DB_PATH 都只使用独立内存库。
+const DB_PATH = preview ? ':memory:' : process.env.DB_PATH || join(__dirname, '..', 'data.db');
 
 let transporter = null;
-if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+if (!preview && !testing && process.env.SMTP_USER && process.env.SMTP_PASS) {
   transporter = createTransport({
     host: process.env.SMTP_HOST || 'smtp.qq.com',
     port: parseInt(process.env.SMTP_PORT, 10) || 465,
@@ -91,18 +100,15 @@ if (process.env.SMTP_USER && process.env.SMTP_PASS) {
       pass: process.env.SMTP_PASS,
     },
   });
-} else {
+} else if (!preview && !testing) {
   console.warn('[WARN] SMTP_USER or SMTP_PASS not set — email sending will be unavailable');
 }
 const SITE_URL = process.env.SITE_URL || 'http://localhost:3000';
 
 // ===== 初始化数据库 & 认证 =====
 loadCharacters();
-console.log('[init] step 1: characters loaded');
-loadGameEngine();
-	console.log("[init] step 1b: game engine loaded");
 // 必须在 index.js 顶层创建 Database（better-sqlite3 在此 VPS 上跨文件调用会 segfault）
-const db = new Database(DB_PATH);
+const db = new Database(DB_PATH, { fileMustExist: !preview && !testing && !development && !process.env.DB_PATH });
 initSchema(db);
 console.log('[init] step 2: db initialized');
 
@@ -175,7 +181,7 @@ const userRoutes = registerUserRoutes({
 
 const adminRoutes = registerAdminRoutes({
   db, requireAdmin, checkNicknameProfanity,
-  onlinePlayers, onlineSockets, socketIps, getUserIps, ONLINE_TIMEOUT, APP_VERSION,
+  onlinePlayers, onlineSockets, socketIps, getUserIps, ONLINE_TIMEOUT, APP_VERSION: commit,
   // ⚠️ 必须 force：管理员写完 characters.json 后要的是「重读文件」，
   //    而 loadCharacters() 不带参时会被 game-engine 的 _loaded 守卫挡掉，
   //    原样返回旧数组 —— 新干员在服务端不存在，且日志看上去一切正常。
@@ -184,22 +190,24 @@ const adminRoutes = registerAdminRoutes({
 });
 
 // ===== HTTP 请求处理 =====
-// 旧统计端点的模块级缓存（带 5 秒 TTL，避免重复轮询时迭代 rooms）
-let statsCache = null;
-let statsCacheTime = 0;
-const STATS_CACHE_TTL = 5000;
-
 async function handleRequest(req, res) {
-  // CORS 预检（与 socket/index.js 共用同一个 ALLOWED_ORIGINS 列表，不再使用通配符 *）
+  const requestOrigin = req.headers.origin || '';
+  res._requestOrigin = requestOrigin;
+  if (preview) {
+    delete req.headers.cookie;
+    delete req.headers.authorization;
+    if (requestOrigin && !isAllowedOrigin(requestOrigin)) {
+      return jsonResponse(res, { error: 'Forbidden' }, 403);
+    }
+  }
   if (req.method === 'OPTIONS') {
-    const allowedOrigins = getAllowedOrigins();
-    const requestOrigin = req.headers.origin || '';
-    const corsOrigin = allowedOrigins.includes(requestOrigin) ? requestOrigin : allowedOrigins[0];
+    const corsOrigin = getCorsOrigin(requestOrigin);
     res.writeHead(204, {
       'Access-Control-Allow-Origin': corsOrigin,
+      'Vary': 'Origin',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
       // X-Player-Key 是 /api/daily/status 读会话时的 Cookie 兜底通道
-      //（见 server/routes/game.js 的 status 处理器）。不在这里放行的话，
+      //（见 server/routes/daily.js 的 status 处理器）。不在这里放行的话，
       // 浏览器预检会拦掉它，那条兜底对浏览器客户端永远不可达 —— 只有
       // 非浏览器调用方能用到，等于白写。服务器来源白名单是另一道门。
       'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Player-Key',
@@ -209,15 +217,11 @@ async function handleRequest(req, res) {
     return res.end();
   }
 
-  // 存储请求 origin 供 jsonResponse 动态匹配 CORS
-  res._requestOrigin = req.headers.origin || '';
-
   // CSRF 前置门：状态变更请求必须是「同源 + JSON」。理由见 utils.js:csrfReject 的注释。
   // ⚠️ 放在路由分发**之前**、CORS 之后：CORS 只管响应能不能被读，
   //    而 CSRF 要挡的是请求被执行，两者缺一不可。
   const csrf = csrfReject(req);
   if (csrf) {
-    console.warn(`[csrf] 拒绝 ${req.method} ${(req.url || '').split('?')[0]}：${csrf}`);
     return jsonResponse(res, { error: csrf }, 403);
   }
 
@@ -228,22 +232,17 @@ async function handleRequest(req, res) {
 
   // ===== 路由分发（统一 try/catch 防止 handler 抛异常导致请求挂起） =====
   try {
-    // 旧统计端点（带 5 秒缓存，避免重复轮询时迭代 rooms）
-    // ⚠️ 必须留在 try **之内**：它原先在 try 之前，而 io.engine.clientsCount /
-    //    rooms 迭代一旦抛异常，只有 process.on('unhandledRejection') 会接住 ——
-    //    那个处理器只打日志、不响应、不退出，请求会**永久挂起**。
-    //    /stats 是 health-check.sh 与 deploy.sh 的健康探针，挂起 = 部署脚本误判。
-    if (path.startsWith('/stats')) {
-      const now = Date.now();
-      if (!statsCache || (now - statsCacheTime) > STATS_CACHE_TTL) {
-        statsCache = {
-          connections: io.engine.clientsCount,
-          rooms: roomManager.rooms.size,
-          playing: Array.from(roomManager.rooms.values()).filter(r => r.started && !r.finished).length,
-        };
-        statsCacheTime = now;
-      }
-      return jsonResponse(res, statsCache);
+    if (preview && !previewAllowed(req.method, path)) {
+      return jsonResponse(res, { error: '预览环境仅支持游客游戏' }, 403);
+    }
+    // 发布前直接读取内存状态，避免缓存将刚开始的对局误判为无人。
+    if (req.method === 'GET' && path === '/stats') {
+      const current = gameStats(io, roomManager.rooms, partyRooms, gameRoutes.activeDailyGames);
+      return jsonResponse(res, current, 200, { 'Cache-Control': 'no-store' });
+    }
+
+    if (path === '/api/daily/guess' && draining()) {
+      return jsonResponse(res, { error: '服务更新中，请稍后再试' }, 503, { 'Retry-After': '5' });
     }
 
     // Auth
@@ -272,20 +271,9 @@ async function handleRequest(req, res) {
     if (req.method === 'POST' && path === '/api/daily/guess') return await gameRoutes.handleDailyGuess(req, res);
     if (req.method === 'GET' && path.startsWith('/api/daily/leaderboard')) return await gameRoutes.handleDailyLeaderboard(req, res);
 
-    // Enemy
-
-    // Admin (public)
     if (req.method === 'GET' && path === '/api/announcements') return await adminRoutes.handleGetAnnouncements(req, res);
-    if (req.method === 'GET' && path === '/api/version') return await adminRoutes.handleVersion(req, res);
-    if (req.method === 'GET' && path === '/api/health') {
-      try {
-        db.prepare('SELECT 1').get();
-        return jsonResponse(res, { ok: true, db: true });
-      } catch (err) {
-        console.error('[health] db check failed:', err.message);
-        return jsonResponse(res, { ok: false, db: false }, 500);
-      }
-    }
+    if (req.method === 'GET' && path === '/api/version') return sendVersion(res);
+    if (req.method === 'GET' && path === '/api/health') return sendHealth(res, db);
 
     // Admin (protected)
     if (req.method === 'GET' && path === '/api/admin/dashboard') return await adminRoutes.handleDashboard(req, res);
@@ -358,12 +346,13 @@ http.on('error', (err) => {
   console.error('[FATAL] server error:', err.code || err.message);
   process.exit(1);
 });
-http.listen(PORT, () => console.log(`[init] Server listening on http://localhost:${PORT}`));
+http.listen(PORT, host, () => console.log(`[init] Server listening on http://localhost:${PORT}`));
 
 // ===== 优雅关闭 =====
 function gracefulShutdown(signal) {
   console.log(`[shutdown] ${signal} received, closing...`);
   clearInterval(cleanupInterval);
+  gameRoutes.stopDailySweep();
   if (db._cleanupInterval) clearInterval(db._cleanupInterval);
   if (_rlCleanupInterval) clearInterval(_rlCleanupInterval);
   let shutdownTimer = null;

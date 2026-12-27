@@ -1,4 +1,7 @@
 {
+  "app.preview": "Preview · Guest play only. Progress is temporary.",
+  "app.refresh": "New version available. Refresh",
+  "app.dismiss": "Later",
   "game.nameShort": "LiYiBa",
 
   "hero.kicker": "RHODES ISLAND HR DEPT",

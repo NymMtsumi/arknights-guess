@@ -135,10 +135,9 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
     const isDev = process.env.NODE_ENV === 'development';
 
     if (isDev) {
-      console.log('[DEV] 验证链接 token=', verifyTokenRaw.slice(0, 8) + '...');
       return jsonResponse(res, {
         ok: true,
-        message: '[DEV] 验证邮件已跳过，请使用控制台打印的链接完成验证',
+        message: '[DEV] 验证邮件已跳过，请使用响应中的验证链接',
         devVerifyLink: verifyLink,
       });
     }
@@ -158,9 +157,9 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
         html: `<div style="max-width:480px;margin:0 auto;font-family:sans-serif"><h2>完成你的注册</h2><p>感谢注册！点击下方按钮完成注册：</p><a href="${verifyLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold">完成注册</a><p style="color:#666;margin-top:20px;font-size:0.85rem">或者复制此链接到浏览器：<br>${verifyLink}</p><p style="color:#999;font-size:0.8rem">此链接1小时内有效。如果你没有注册此账号，请忽略此邮件。</p><p style="color:#999;font-size:0.8rem;margin-top:12px">如果未收到邮件，请检查垃圾邮件箱。</p></div>`,
       });
       return jsonResponse(res, { ok: true, message: '验证邮件已发送，请查收邮件并点击链接完成注册' });
-    } catch (err) {
+    } catch {
       db.prepare('DELETE FROM pending_registrations WHERE token_hash = ?').run(tokenHash);
-      console.error('[register] email error:', err.message);
+      console.error('[register] email delivery failed');
       return jsonResponse(res, { error: '邮件发送失败，请稍后再试' }, 500);
     }
   }
@@ -236,10 +235,7 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
         try {
           // cookie pk 无人认领 → 回填 user_id（不再迁移 player_key！）
           // 唯一约束守卫见 db.js:backfillGamesUserId 的注释
-          const changes = backfillGamesUserId(db, user.id, cookiePk);
-          if (changes > 0) {
-            console.log(`[login] backfilled user_id=${user.id} for ${changes} games from cookie pk=${cookiePk.slice(0, 10)}`);
-          }
+          backfillGamesUserId(db, user.id, cookiePk);
         } catch (err) {
           console.error('[login] backfill games failed:', err.message);
         }
@@ -416,7 +412,6 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
     const isDev = process.env.NODE_ENV === 'development';
 
     if (isDev) {
-      console.log('[DEV] 重置密码链接 token=', resetToken.slice(0, 8) + '...');
       // 与 register 的 devVerifyLink 对齐：dev 模式直接返回完整重置链接，便于自动化测试
       return jsonResponse(res, { ok: true, message: '[DEV] 重置链接已生成', devResetLink: resetLink });
     }
@@ -435,9 +430,8 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
         subject: '重置你的密码 - 明日方舟猜干员',
         html: `<div style="max-width:480px;margin:0 auto;font-family:sans-serif"><h2>重置密码</h2><p>你好 ${user.username}，我们收到了重置密码的请求。</p><p>点击下方按钮设置新密码：</p><a href="${resetLink}" style="display:inline-block;padding:12px 24px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none;font-weight:bold">重置密码</a><p style="color:#666;margin-top:20px;font-size:0.85rem">或者复制此链接到浏览器：<br>${resetLink}</p><p style="color:#999;font-size:0.8rem">此链接1小时内有效。如果你没有请求重置密码，请忽略此邮件。</p></div>`,
       });
-      console.log(`[forgot-pw] sent to ${user.username} (${email})`);
-    } catch (err) {
-      console.error('[forgot-pw] email error:', err.message);
+    } catch {
+      console.error('[forgot-pw] email delivery failed');
       return jsonResponse(res, { ok: true, message: '如果该邮箱已注册，重置邮件已发送' });
     }
 
@@ -497,7 +491,6 @@ export function registerAuthRoutes({ db, signToken, verifyToken, checkRateLimit,
       return jsonResponse(res, { error: '密码重置失败，请稍后重试' }, 500);
     }
 
-    console.log(`[reset-pw] user=${record.user_id} password changed`);
     return jsonResponse(res, { ok: true, message: '密码重置成功，请使用新密码登录' });
   }
 

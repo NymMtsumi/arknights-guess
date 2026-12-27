@@ -77,7 +77,6 @@ export function createMatchmaking({ io, genMatchCode, createMatchRoom, onlinePla
       if (entry) { entry.type = 'multi'; entry.roomCode = code; }
     });
 
-    console.log(`[匹配] ${p1.playerName} vs ${p2.playerName} 房间 ${code} 难度 ${difficulty}`);
 
     sock1.emit('matchmaking:matched', { roomCode: code, opponent: { name: p2.playerName }, bestOf, difficulty });
     sock2.emit('matchmaking:matched', { roomCode: code, opponent: { name: p1.playerName }, bestOf, difficulty });
@@ -111,7 +110,6 @@ export function createMatchmaking({ io, genMatchCode, createMatchRoom, onlinePla
       .findIndex(e => e.socketId === socket.id) + 1;
 
     socket.emit('matchmaking:status', { queued: true, position, difficulty });
-    console.log(`[排队] ${playerName} 加入 ${difficulty} 队列 位置 ${position}`);
 
     tryMatch(difficulty);
   }
@@ -122,7 +120,6 @@ export function createMatchmaking({ io, genMatchCode, createMatchRoom, onlinePla
     matchmakingQueue.delete(socket.id);
     if (wasInQueue) {
       socket.emit('matchmaking:status', { queued: false, position: 0, difficulty: '' });
-      console.log(`[排队] ${socket.id} 离开队列`);
     }
   }
 

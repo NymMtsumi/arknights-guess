@@ -383,7 +383,7 @@ export const BOT_MAX_GUESSES = 8;
 
 /**
  * 单局时长（ms）。取多人房 `ROUND_TIME_PRESETS` 里的一档（90 秒）——
- * **不是**多人的默认时长（`server/constants.js` 的 `ROUND_TIME` 是 120 秒）。
+ * **不是**多人的默认时长（`shared/game-rules.js` 的 `ROUND_TIME` 是 120 秒）。
  * 四档的最坏用时都得装得下（硬约束见文件头；噩梦最坏 40.8s，余量最大）。
  */
 export const BOT_ROUND_TIME = 90_000;

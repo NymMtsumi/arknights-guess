@@ -1,36 +1,20 @@
-name: 禁止提交数据库文件
-
-on: [push, pull_request]
-
+name: 数据库与私密文件检查
+on: workflow_call
+permissions:
+  contents: read
 jobs:
   check-db:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: 检查是否包含数据库文件
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE="${{ github.event.pull_request.base.sha }}"
-          else
-            # Use github.event.before for push events (avoids blind spot for direct pushes to main)
-            BASE="${{ github.event.before }}"
-            if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-              BASE="HEAD^"
-            fi
-          fi
-          FILES=$(git diff --name-only ${BASE}...HEAD -- '*.db' '*.db-shm' '*.db-wal' '*.db-journal' '*.db.bak-*' '*.db.backup' '*.sqlite' '*.sqlite3' 2>/dev/null || true)
-          if [ -n "$FILES" ]; then
-            echo ""
-            echo "❌ 检测到数据库文件被提交！"
-            echo ""
-            echo "$FILES"
-            echo ""
-            echo "请从提交中移除这些文件："
-            echo "  git rm --cached <文件>"
-            echo "  git commit --amend"
-            exit 1
-          fi
-          echo "✅ 无数据库文件"
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - name: 检查当前树和新增提交
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/checks/check-tracked.mjs

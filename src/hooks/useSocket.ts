@@ -4,7 +4,7 @@ import { useRef, useState, useCallback, useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getToken, getPlayerKey } from '@/lib/auth';
 
-const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || 'https://ws.arknights-guess.online';
+import { serverEndpoints } from '@/config/endpoints';
 
 interface UseSocketOptions {
   /** 连接失败回调 */
@@ -65,7 +65,9 @@ export function useSocket(options: UseSocketOptions = {}) {
 
     clearConnectTimer();
 
-    const s = io(WS_BASE, {
+    const { origin, path } = serverEndpoints();
+    const s = io(origin, {
+      path,
       // 🔴 顺序不能反。写 ['websocket','polling'] 等于**只**用 WebSocket：
       //    engine.io-client 默认只认 transports[0]，不会在 WS 失败时自动落到下一项
       //    （那要显式开 `tryAllTransports`），所以第二项是死配置 ——

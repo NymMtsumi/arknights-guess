@@ -1,5 +1,7 @@
 'use client';
 
+import { getServerUrl, isPreview } from '@/config/endpoints';
+export { getServerUrl } from '@/config/endpoints';
 import { errorMessage } from './error-utils';
 
 const TOKEN_KEY = 'arknights-auth-token';
@@ -43,8 +45,6 @@ export interface MeResponse {
   stats: ServerStats;
 }
 
-let _cachedServerUrl: string | null = null;
-
 /**
  * 本地历史里「形状未知」的旧记录（guest → account 迁移代码只按字段名读，
  * 不假设它满足 `HistoryRecord`）。用它在迁移里替代 `any`。
@@ -78,35 +78,8 @@ export type UpdateProfileResponse = {
   created_at: string;
 };
 
-export function getServerUrl(): string {
-  if (_cachedServerUrl) return _cachedServerUrl;
-  if (typeof window !== 'undefined') {
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL;
-    let url: string;
-    if (wsUrl) {
-      // 支持 https://, http://, wss://, ws:// 前缀
-      if (wsUrl.startsWith('wss://')) url = wsUrl.replace('wss://', 'https://');
-      else if (wsUrl.startsWith('ws://')) url = wsUrl.replace('ws://', 'http://');
-      else if (wsUrl.startsWith('https://') || wsUrl.startsWith('http://')) url = wsUrl;
-      // 无协议前缀，假定为生产域名
-      else url = 'https://' + wsUrl;
-    } else {
-      // Runtime warning: env var missing in production (not localhost)
-      const hostname = window.location.hostname;
-      if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-        console.error('[Auth] NEXT_PUBLIC_WS_URL is not set! API calls will fail. Set NEXT_PUBLIC_WS_URL in .env.local');
-      }
-      url = 'http://localhost:3001';
-    }
-    // Strip trailing slashes to prevent double slashes in API paths
-    _cachedServerUrl = url.replace(/\/+$/, '');
-    return _cachedServerUrl;
-  }
-  return 'http://localhost:3001';
-}
-
 export function getToken(): string | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || isPreview()) return null;
   try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
 }
 
@@ -124,7 +97,7 @@ let _cachedUser: AuthUser | null = null;
 let _cachedUserFetched = false;
 
 export function getUser(): AuthUser | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || isPreview()) return null;
   if (_cachedUserFetched) return _cachedUser;
   _cachedUserFetched = true;
   try {
@@ -231,7 +204,7 @@ export async function apiCall<T = unknown>(path: string, options: RequestInit = 
       method,
       ...restOptions,
       headers,
-      credentials: 'include',
+      credentials: isPreview() ? 'omit' : 'include',
     });
   } catch (fetchErr) {
     // NOTE: Hardcoded Chinese error messages bypass i18n.

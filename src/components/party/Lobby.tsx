@@ -5,6 +5,7 @@ import { useState, useEffect, useRef, type MutableRefObject } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { usePartyStore } from '@/stores/party-store';
 import { useRoom } from '@/hooks/useRoom';
+import { PARTY_ROUND_TIMES } from '@/lib/party-constants';
 import { AttrChips } from '@/components/AttrChips';
 import type { Socket } from 'socket.io-client';
 
@@ -233,7 +234,7 @@ export function HostSettings({
           {t('party.roundTime')}:
         </span>
         <div className="seg">
-          {[60, 120, 180, 240, 300].map(s => (
+          {PARTY_ROUND_TIMES.map(s => (
             <button
               key={s}
               disabled={disabled}

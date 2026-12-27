@@ -53,7 +53,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setLocaleState(getStoredLocale());
+    const stored = getStoredLocale();
+    document.documentElement.lang = stored;
+    setLocaleState(stored);
     setMounted(true);
   }, []);
 

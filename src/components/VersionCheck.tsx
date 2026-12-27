@@ -1,89 +1,73 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { getServerUrl } from '@/lib/auth';
+import { useEffect, useState } from 'react';
+import { getServerUrl, isPreview } from '@/config/endpoints';
+import { useI18n } from '@/lib/i18n';
 
-const VERSION_STORAGE_KEY = 'arknights-app-version';
+type Release = { commit: string; dataVersion: string };
 
-/**
- * 版本检测组件 — 每次页面加载时检查服务器版本，
- * 如果与本地存储的版本不同，显示更新提示 banner 而不是强制刷新，
- * 避免中断用户正在进行的游戏。
- */
+async function readVersion(url: string, signal: AbortSignal): Promise<Release | null> {
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal, credentials: 'omit' });
+    if (!response.ok) return null;
+    const data = await response.json();
+    return data.commit && data.dataVersion ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 export function VersionCheck() {
-  const checkedRef = useRef(false);
-  const [showUpdate, setShowUpdate] = useState(false);
-
+  const { t, mounted } = useI18n();
+  const [update, setUpdate] = useState(false);
   useEffect(() => {
-    // 只检查一次（React StrictMode 会 double-mount）
-    if (checkedRef.current) return;
-    checkedRef.current = true;
-
-    const checkVersion = async () => {
-      try {
-        const base = getServerUrl();
-        // ⚠️ 不要在这里加任何自定义请求头（曾经有一行 headers:{'Cache-Control':'no-cache'}）。
-        // 前端与 API 跨域（生产 www.* → ws.*，本地 :3000 → :3001），GET 只要带自定义头
-        // 就**不再是简单请求**，浏览器会先发 OPTIONS 预检，而服务端
-        // Access-Control-Allow-Headers 只放行 Content-Type / Authorization
-        // → 预检失败、请求被拦在浏览器里，版本提示永远不弹，且只在 control 台留一行 CORS。
-        // 防 HTTP 缓存用下面的 fetch 选项 cache:'no-store' 就够了 —— 那是浏览器层语义，
-        // 不占请求头、不触发预检。
-        const res = await fetch(`${base}/api/version`, { cache: 'no-store' });
-        if (!res.ok) return;
-
-        const data = await res.json();
-        const serverVersion = data.version;
-        if (!serverVersion) return;
-
-        const storedVersion = localStorage.getItem(VERSION_STORAGE_KEY);
-
-        if (!storedVersion) {
-          localStorage.setItem(VERSION_STORAGE_KEY, serverVersion);
-          return;
-        }
-
-        if (storedVersion !== serverVersion) {
-          console.log(`[VersionCheck] ${storedVersion} → ${serverVersion}, 提示用户更新...`);
-          localStorage.setItem(VERSION_STORAGE_KEY, serverVersion);
-          setShowUpdate(true);
-        }
-      } catch {
-        // 服务器不可达 → 静默跳过
+    let backend: string | undefined;
+    let pending: AbortController | undefined;
+    // 分开比较前端构建与服务进程。仅更新网页时两个提交号可以不同。
+    async function check() {
+      if (document.hidden || pending) return;
+      pending = new AbortController();
+      const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(10_000)]);
+      const [site, api] = await Promise.all([
+        readVersion('/build.json', signal),
+        readVersion(getServerUrl() + '/api/version', signal),
+      ]);
+      pending = undefined;
+      if (signal.aborted) return;
+      if (site && (site.commit !== process.env.NEXT_PUBLIC_RELEASE ||
+          site.dataVersion !== process.env.NEXT_PUBLIC_DATA_VERSION)) setUpdate(true);
+      if (api) {
+        const current = api.commit + '/' + api.dataVersion;
+        if (backend && current !== backend) setUpdate(true);
+        backend = current;
       }
+    }
+    const startup = setTimeout(check, 1200);
+    const timer = setInterval(check, 300_000);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      pending?.abort();
+      clearTimeout(startup);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
     };
-
-    // 延迟 1 秒检查，避免阻塞首屏渲染
-    const timer = setTimeout(checkVersion, 1000);
-    return () => clearTimeout(timer);
   }, []);
 
-  if (!showUpdate) return null;
-
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 9999,
-        background: 'var(--primary)',
-        color: 'var(--bg)',
-        padding: '10px 20px',
-        textAlign: 'center',
-        fontWeight: 700,
-        fontSize: '0.9rem',
-        cursor: 'pointer',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '8px',
-      }}
-      onClick={() => window.location.reload()}
-    >
-      <span>New version available! Click to refresh.</span>
-      <span style={{ fontSize: '0.8rem', opacity: 0.8 }}>新版本可用，点击刷新</span>
-    </div>
+    <>
+      {mounted && isPreview() && (
+        <div role="status" className="text-center text-sm py-1 relative z-10"
+          style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}>
+          {t('app.preview')}
+        </div>
+      )}
+      {update && (
+        <div role="status" className="fixed inset-x-0 top-0 z-[9999] flex items-center justify-center gap-4 p-3"
+          style={{ background: 'var(--primary)', color: 'var(--bg)' }}>
+          <button onClick={() => window.location.reload()}>{t('app.refresh')}</button>
+          <button onClick={() => setUpdate(false)}>{t('app.dismiss')}</button>
+        </div>
+      )}
+    </>
   );
 }

@@ -29,7 +29,6 @@ const REAL_CHARS = join(ROOT, 'server', 'characters.json');
 const realCharsRaw = readFileSync(REAL_CHARS, 'utf8');
 // 只留 3 个真干员（保证 /api/save-game 的既有分支可用），文件名/格式与原文件一致
 writeFileSync(CHARS_TMP, JSON.stringify(JSON.parse(realCharsRaw).slice(0, 3), null, 2), 'utf8');
-process.env.CHARACTERS_PATH = CHARS_TMP;
 
 const TEST_CHAR = '冒烟测试干员';
 const TEST_CHAR_EN = 'SmokeTestOp';
@@ -64,7 +63,7 @@ async function registerAndVerify(username, password, email) {
 }
 
 async function main() {
-  const backend = startBackend({ dbPath: DB_PATH });
+  const backend = startBackend({ dbPath: DB_PATH, extraEnv: { CHARACTERS_PATH: CHARS_TMP } });
   try {
     await waitForBackend(BACKEND_PORT);
 

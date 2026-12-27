@@ -59,7 +59,7 @@ interface ColDef {
   getText: (c: Character) => string;
 }
 
-// 属性列规范顺序（单一事实来源 party-constants，与 server/constants.js ATTR_KEYS 一致）
+// 属性列规范顺序（单一事实来源 party-constants，与 shared/game-rules.js ATTR_KEYS 一致）
 
 function buildColumns(t: (k: string) => string, hideRarity: boolean, displayAttributes?: string[] | null): ColDef[] {
   const nameCol: ColDef = { key: 'name', label: t('table.name'), getText: (c) => c.name };

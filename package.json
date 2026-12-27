@@ -2,13 +2,16 @@
   "name": "arknights-guess",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "server"
+  ],
   "type": "module",
   "scripts": {
     "build": "next build",
     "dev": "next dev",
     "start": "node scripts/serve-local.mjs",
     "server": "node server/index.js",
-    "check": "tsc --noEmit && npm run data:check && npm run check:css && npm run check:i18n && npm run check:attrs && npm run check:bot && npm run check:bot-selftest",
+    "check": "tsc --noEmit && npm run data:check && npm run check:css && npm run check:i18n && npm run check:attrs && npm run check:bot && npm run check:bot-selftest && npm run check:server && npm run test:ops",
     "check:css": "node scripts/checks/check-v12-selector.mjs",
     "lint": "eslint",
     "smoke": "bash scripts/smoke.sh",
@@ -37,20 +40,19 @@
     "check:i18n": "node scripts/checks/check-i18n-keys.mjs",
     "check:attrs": "node scripts/checks/check-attr-contract.mjs",
     "check:bot": "node scripts/checks/check-bot-isolation.mjs",
-    "check:bot-selftest": "node scripts/checks/check-bot-isolation-selftest.mjs"
+    "check:bot-selftest": "node scripts/checks/check-bot-isolation-selftest.mjs",
+    "test:ops": "node --test tests/backup-db-test.cjs tests/operations-test.mjs tests/health-test.mjs",
+    "check:server": "node scripts/checks/check-server.mjs",
+    "health": "node scripts/ops/public-health.mjs",
+    "db:plan": "node scripts/ops/query-plan.mjs"
   },
   "dependencies": {
-    "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.0.2",
     "clsx": "^2.1.1",
     "dompurify": "^3.4.13",
-    "jsonwebtoken": "^9.0.3",
     "next": "16.2.12",
-    "nodemailer": "^9.0.3",
     "pinyin-pro": "^3.28.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
-    "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
     "zustand": "^5.0.14"
   },

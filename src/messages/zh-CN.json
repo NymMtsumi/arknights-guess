@@ -1,4 +1,7 @@
 {
+  "app.preview": "预览站 · 仅限游客，进度临时保存",
+  "app.refresh": "有新版本，点击刷新",
+  "app.dismiss": "稍后再说",
   "game.nameShort": "理一把",
 
   "hero.kicker": "罗德岛人事部",

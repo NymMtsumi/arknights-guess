@@ -12,5 +12,6 @@
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^9.0.3",
     "socket.io": "^4.8.3"
-  }
+  },
+  "private": true
 }

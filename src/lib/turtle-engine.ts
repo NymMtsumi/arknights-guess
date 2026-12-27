@@ -28,7 +28,7 @@ export const MAX_ATTEMPTS = 24;
  *
  * 🔴 **不含 `artist`** —— 用户决策：画师只是自建房间的可选词条，不得进入海龟汤
  *    （与「经典单人/每日/多人不出现画师列」同一条约束）。
- *    注意这与 `server/constants.js` 的 `ATTR_KEYS` 不是 import 关系而是**重复**：
+ *    注意这与 `shared/game-rules.js` 的 `ATTR_KEYS` 不是 import 关系而是**重复**：
  *    前者是前后端契约、动不得；这里是一份独立的玩法清单，故意的。
  */
 export const QUESTION_FIELDS = [

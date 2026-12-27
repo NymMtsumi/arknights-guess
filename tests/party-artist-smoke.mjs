@@ -4,7 +4,7 @@
 // 派对房是**自建房**，所以画师在这里应当可选。与多人自建房（阶段 5）不同，
 // 派对**不涉及承重结构**：服务端下发的是 `comparisons` 对象（不是 colorRows 那种
 // 定长位置数组），前端 GuessTable 走 displayAttributes 分支，所以本阶段的改动面很小 ——
-//   1. server/constants.js 的白名单 ATTR_KEYS → ALL_ATTR_KEYS
+//   1. shared/game-rules.js 的白名单 ATTR_KEYS → ALL_ATTR_KEYS
 //   2. 大厅词条面板换成共享组件 AttrChips（10 个 chip）
 //   3. 已死的 party.standardColumns 键从两份 JSON 删除
 // 正因为改动面小、失败形态又是静默的（chip 亮着但服务端过滤掉），更需要确定性断言。

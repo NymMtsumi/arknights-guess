@@ -1,7 +1,7 @@
 /**
  * 词条契约哨兵（前后端 + colorRows 槽位）
  * =======================================
- * 干员词条清单在前后端各有一份（`server/constants.js` 与 `src/lib/party-constants.ts`），
+ * 干员词条清单在前后端各有一份（`shared/game-rules.js` 与 `src/lib/party-constants.ts`），
  * 而 `colorRows` 是**定长位置数组** —— 前端 `rowToComparisons` 靠**下标**取值：
  *
  *     row[0]=name, row[1..9]=9 个标准词条, row[10]=artist
@@ -9,7 +9,7 @@
  * 于是这三样东西必须同时成立，且**任一处改动都不会报错、只会静默错位**：
  *   1. 两份词条清单逐字同序（不同 → 自己与对手的棋盘两列对调）
  *   2. `artist` 恒在**最后**（插到中间 → 下标 10 不再是 artist）
- *   3. 写入端 `server/socket/game.js` 的行序与读取端 `multiplayer/page.tsx`
+ *   3. 写入端 `server/socket/guesses.js` 的行序与读取端 `multiplayer/page.tsx`
  *      的下标表一一对应
  *
  * 这类错位的表现是「格子颜色不对」而不是崩溃，人工 review 极难发现
@@ -33,15 +33,17 @@ process.chdir(ROOT);
 const { loadTsModule } = await import('../../tests/_ts-load.mjs');
 
 // ── 两侧都按**真实模块**加载，不做正则解析常量（正则会被 `as const` / 换行骗过）──
-const serv = await import(pathToFileURL(resolve(ROOT, 'server/constants.js')).href);
+const serv = await import(pathToFileURL(resolve(ROOT, 'shared/game-rules.js')).href);
 const { mod: front, cleanup } = await loadTsModule('src/lib/party-constants.ts');
 
 const S = {
+  ROUND_TIME_PRESETS: serv.ROUND_TIME_PRESETS,
   ATTR_KEYS: serv.ATTR_KEYS,
   OPTIONAL_ATTR_KEYS: serv.OPTIONAL_ATTR_KEYS,
   ALL_ATTR_KEYS: serv.ALL_ATTR_KEYS,
 };
 const F = {
+  ROUND_TIME_PRESETS: front.ROUND_TIME_PRESETS,
   ATTR_KEYS: front.PARTY_ATTR_KEYS,
   OPTIONAL_ATTR_KEYS: front.OPTIONAL_ATTR_KEYS,
   ALL_ATTR_KEYS: front.ALL_ATTR_KEYS,
@@ -94,11 +96,11 @@ if (!readerBlock) {
   }
 }
 
-// 4. 写入端：server/socket/game.js 的 row 字面量必须按 ALL_ATTR_KEYS 的顺序、且一项不多不少
-const gj = readFileSync(join(ROOT, 'server/socket/game.js'), 'utf8');
+// 4. 写入端：server/socket/guesses.js 的 row 字面量必须按 ALL_ATTR_KEYS 的顺序、且一项不多不少
+const gj = readFileSync(join(ROOT, 'server/socket/guesses.js'), 'utf8');
 const writerBlock = gj.match(/const row = \[[\s\S]*?\n\s*\];/);
 if (!writerBlock) {
-  fails.push('server/socket/game.js 找不到 `const row = [...]`（写入端锚点没了，本哨兵需要同步更新）');
+  fails.push('server/socket/guesses.js 找不到 `const row = [...]`（写入端锚点没了，本哨兵需要同步更新）');
 } else {
   // 按出现顺序取 comparisons.<key>，与 ALL_ATTR_KEYS 逐项比对
   const got = [...writerBlock[0].matchAll(/comparisons\.(\w+)/g)].map(m => m[1]);

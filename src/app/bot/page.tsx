@@ -28,7 +28,7 @@ import charactersData from '@/data/characters.json';
  * ## 这是什么（以及为什么它不走服务端）
  *
  * 标准多人模式是 1v1 同场竞速、BO5、每局每人 8 次猜测，单局时长由房主在预设里选
- * （默认 120 秒 —— `server/constants.js` 的 `ROUND_TIME`；90 秒只是 `ROUND_TIME_PRESETS`
+ * （默认 120 秒 —— `shared/game-rules.js` 的 `ROUND_TIME`；90 秒只是 `ROUND_TIME_PRESETS`
  * 六档里的一档），谜底只存在于服务端
  * （`room.target`）。本站活跃用户少，多人房常年空置，所以这个页面把**对手换成一个
  * 纯本地的人机**：谜底改由浏览器选，人机由 `@/lib/bot-engine` 驱动。

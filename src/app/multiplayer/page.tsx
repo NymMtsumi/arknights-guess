@@ -14,14 +14,11 @@ import { getUser, getServerUrl, getToken, getPlayerKey } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { findCharacterByName } from '@/lib/game-engine';
 import { drawArtIndex } from '@/lib/round-art';
-import { PARTY_ATTR_KEYS as ATTR_KEYS, ALL_ATTR_KEYS, ATTR_LABEL_KEYS } from '@/lib/party-constants';
+import { ROUND_TIME, ROUND_TIME_PRESETS as ROUND_TIME_OPTIONS, PARTY_ATTR_KEYS as ATTR_KEYS, ALL_ATTR_KEYS, ATTR_LABEL_KEYS } from '@/lib/party-constants';
 import type { Character, GuessResult, GuessComparisons, GuessStatus } from '@/types/character';
 import charactersData from '@/data/characters.json';
 
-// NOTE: Socket event payloads use `any` types throughout this file.
-// Proper TypeScript interfaces for all socket events would be a future improvement.
-// WebSocket server address
-const WS_BASE = process.env.NEXT_PUBLIC_WS_URL || 'https://ws.arknights-guess.online';
+import { serverEndpoints } from '@/config/endpoints';
 const allChars = charactersData as Character[];
 const ROOM_KEY = 'liyiba-room';
 function saveRoomCode(code: string) { try { localStorage.setItem(ROOM_KEY, code); } catch {} }
@@ -67,13 +64,12 @@ const DIFF_KEY_MAP: Record<string, string> = {
 
 // 自定义房的单局时间预设。
 // 词条规范顺序与文案已收敛到 @/lib/party-constants（单一事实源，原先此处有两份手抄副本）。
-const ROUND_TIME_OPTIONS = [30000, 60000, 90000, 120000, 180000, 300000];
 
 // 平局/超时插图的取图序号已提到 @/lib/round-art（人机页也要用同一张 —— 见该文件注释）。
 
 /**
  * 服务端 colorRows 的一行 → GuessComparisons。
- * 行结构（server/socket/game.js `multi:guess` 里构造，与 ALL_ATTR_KEYS 同序）：
+ * 行结构（server/socket/guesses.js `multi:guess` 里构造，与 ALL_ATTR_KEYS 同序）：
  *   [0] 名称列 correct/wrong，[1..9] = class, subclass, faction, rarity, race,
  *   gender, releaseYear, position, tags，[10] = artist（可选词条，仅自定义房）。
  * 重连时服务端只回传这种压缩行（它同时是发给对手看的那份），这里还原成前端棋盘用的形状。
@@ -99,7 +95,7 @@ export default function MultiplayerPage() {
       const cfg = {
         attributes: d.attributes,
         maxGuesses: typeof d.maxGuesses === 'number' ? d.maxGuesses : 8,
-        roundTime: typeof d.roundTime === 'number' ? d.roundTime : 120000,
+        roundTime: typeof d.roundTime === 'number' ? d.roundTime : ROUND_TIME,
         difficulty: d.difficulty || 'hard',
       };
       customConfigRef.current = cfg;
@@ -152,7 +148,7 @@ export default function MultiplayerPage() {
   // 自定义房表单状态
   const [customAttrs, setCustomAttrs] = useState<string[]>(['class', 'faction', 'rarity']);
   const [customMaxGuesses, setCustomMaxGuesses] = useState(8);
-  const [customRoundTime, setCustomRoundTime] = useState(120000);
+  const [customRoundTime, setCustomRoundTime] = useState(ROUND_TIME);
   const [customBestOf, setCustomBestOf] = useState(5);
   const [customDifficulty, setCustomDifficulty] = useState('hard');
 
@@ -189,7 +185,6 @@ export default function MultiplayerPage() {
     if (socketRef.current?.connected) return;
     const s = connect();
     s.emit("reconnect_room", { code: savedCode });
-    s.emit("_log", { action: "auto_reconnect" });
     connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(""); }, 15000);
     return () => {
       if (connectTimer.current) { clearTimeout(connectTimer.current); connectTimer.current = null; }
@@ -232,7 +227,9 @@ export default function MultiplayerPage() {
       socketRef.current.removeAllListeners();
       socketRef.current.disconnect();
     }
-    const s = io(WS_BASE, {
+    const { origin, path } = serverEndpoints();
+    const s = io(origin, {
+      path,
       // 🔴 顺序不能反，理由与 src/hooks/useSocket.ts 同：engine.io-client 只认 transports[0]，
       //    ['websocket','polling'] 的第二项永不生效 = WS 被中间设备挡掉时没有兜底。
       transports: ['polling', 'websocket'],
@@ -355,7 +352,7 @@ export default function MultiplayerPage() {
       const chain: string[] = hasSnapshot ? d.myGuessChain : [];
       const rows: string[][] = hasSnapshot ? d.myColorRows : [];
       // 异格标记：与 myGuessChain 平行的第三个数组成员，**只发给本人**。
-      // 不进 myColorRows 的原因见 server/socket/game.js 的 alterFlags 注释
+      // 不进 myColorRows 的原因见 server/socket/guesses.js 的 alterFlags 注释
       //（那份会经 opponent_update 原样广播给对手，等于泄露「答案是某人的异格」）。
       // 老服务端不带这个字段 → 全 false → 与改动前一样只丢异格高亮，不影响其余还原。
       //
@@ -544,7 +541,7 @@ export default function MultiplayerPage() {
       setBestOf(d.bestOf);
       if (d.difficulty) setDifficulty(d.difficulty);
       applyConfig(d);
-      setTimeLeft(Math.ceil((d.roundTime ?? 120000) / 1000)); setOppGuessCount(0); setOppGrid([]);
+      setTimeLeft(Math.ceil((d.roundTime ?? ROUND_TIME) / 1000)); setOppGuessCount(0); setOppGrid([]);
       setISurrendered(false); setOppSurrendered(false);
       roundResultsRef.current = [];
       setOppDisconnected(false); setRoundEndData(null);
@@ -602,7 +599,6 @@ export default function MultiplayerPage() {
     setError(''); setConnecting('create');
     const s = connect();
     s.emit('create_room', { playerName: playerName.trim() || undefined, bestOf, difficulty });
-    s.emit('_log', { action: 'create_room' });
     connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.createTimeout')); }, 30000);
   };
 
@@ -626,7 +622,6 @@ export default function MultiplayerPage() {
       roundTime: customRoundTime,
       attributes: customAttrs,
     });
-    s.emit('_log', { action: 'create_custom_room' });
     connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.createTimeout')); }, 30000);
   };
 
@@ -638,7 +633,6 @@ export default function MultiplayerPage() {
     saveRoomCode(roomCodeRef.current);
     const s = connect();
     s.emit('join_room', { code: roomCodeRef.current, playerName: playerName.trim() });
-    s.emit('_log', { action: 'join_room' });
     connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.joinTimeout')); }, 30000);
   };
 
@@ -651,13 +645,12 @@ export default function MultiplayerPage() {
     setError(''); setConnecting('quickmatch');
     const s = connect();
     s.emit('matchmaking:join', { playerName: playerName.trim() || undefined, difficulty, bestOf });
-    s.emit('_log', { action: 'quickmatch' });
     connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.matchTimeout')); }, 60000);
   };
 
   const handleLeaveQueue = () => {
     const s = socketRef.current;
-    if (s?.connected) { s.emit('matchmaking:leave'); s.emit('_log', { action: 'leave_queue' }); }
+    if (s?.connected) { s.emit('matchmaking:leave'); }
     setStage('menu'); setQueuePosition(0); setMatchDifficulty(''); setConnecting('');
     if (connectTimer.current) { clearTimeout(connectTimer.current); connectTimer.current = null; }
   };
@@ -817,7 +810,7 @@ export default function MultiplayerPage() {
               <div className="card w-full max-w-[320px] mx-auto my-3">
                 <p className="sec-note">📋 {t('multi.lastRoom')}</p>
                 <p className="code-big sm">{lastRoomCode}</p>
-                <button onClick={() => { setConnecting('join'); const s = connect(); s.emit('reconnect_room', { code: lastRoomCode }); s.emit('_log', { action: 'quick_rejoin' }); connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.reconnectTimeout')); }, 30000); }} className="btn-o btn-sm mt-2">🚪 {t('multi.quickRejoin')}</button>
+                <button onClick={() => { setConnecting('join'); const s = connect(); s.emit('reconnect_room', { code: lastRoomCode }); connectTimer.current = setTimeout(() => { s.disconnect(); setConnecting(''); setError(t('multi.reconnectTimeout')); }, 30000); }} className="btn-o btn-sm mt-2">🚪 {t('multi.quickRejoin')}</button>
               </div>
             )}
             <button onClick={() => setStage('lobby')} className="btn-p mt-2">🏠 {t('multi.createJoinRoom')}</button>
@@ -940,7 +933,6 @@ export default function MultiplayerPage() {
                     const s = socketRef.current;
                     if (s?.connected) {
                       s.emit('disband_room');
-                      s.emit('_log', { action: 'disband_room' });
                     }
                   }}
                   className="btn-o btn-dan mt-5"

@@ -11,3 +11,7 @@
 # 注：index 里本来就是 LF（`git ls-files --eol` → i/lf），所以这条不产生重归一化 diff。
 server/characters.json   text eol=lf
 src/data/characters.json text eol=lf
+
+# 服务器配置必须以 Linux 原生换行安装。
+*.service text eol=lf
+*.conf text eol=lf

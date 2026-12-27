@@ -17,7 +17,7 @@ on:
   workflow_dispatch: {}    # 手动触发: Actions → 干员数据自动同步 → Run workflow
 
 permissions:
-  contents: write
+  contents: read
 
 # 数据写入只在 main 串行执行，避免两个并发 bot 互相覆盖
 concurrency:
@@ -25,7 +25,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  site-health:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm run health -- --attempts 4 --interval 15
+      - run: npm run health -- --preview --attempts 3 --interval 10
   sync:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,12 +71,15 @@ jobs:
           fi
           if [ -z "${ACTIONS_PAT:-}" ]; then
             echo "::error::缺少 secrets.ACTIONS_PAT —— 请到 repo Settings → Secrets and variables → Actions 添加"
-            echo "::error::值取本地 ~/.git-credentials-nym 中 :后面的 github_pat_/ghp_ token（需有该仓库 contents:write）"
             exit 1
           fi
           git config user.name "Arknights Data Sync"
           git config user.email "data-sync@users.noreply.github.com"
-          git add -A server/characters.json src/data/characters.json .github/
+          git add -- server/characters.json src/data/characters.json .github/data-sync-state.json
+          if [[ -f .github/data-sync-held.json ]] || git ls-files --error-unmatch .github/data-sync-held.json >/dev/null 2>&1; then
+            git add -A -- .github/data-sync-held.json
+          fi
+          git diff --cached --quiet && exit 0
           git commit -m "chore(data): 干员 roster 自动同步 $(date -u +%F)"
           git push "https://x-access-token:${ACTIONS_PAT}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
           echo "✅ 已推送 main（触发后端部署 + 前端构建）"

@@ -1,4 +1,5 @@
 // 服务端游戏引擎：干员对比逻辑（与客户端 src/lib/game-engine.ts 保持一致）
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,14 +14,18 @@ export const CHARACTERS_PATH = process.env.CHARACTERS_PATH || join(__dirname, 'c
 
 let ALL_CHARS = [];
 let _loaded = false;
+let dataVersion = '';
+export function getDataVersion() { return dataVersion; }
 
 function readCharactersFile() {
-  const data = JSON.parse(readFileSync(CHARACTERS_PATH, 'utf-8'));
+  const bytes = readFileSync(CHARACTERS_PATH);
+  const data = JSON.parse(bytes.toString('utf-8'));
   // 空数组/非数组一律视为读失败。否则一次「内容被清空」的写入会让池子变空，
   // 之后每一局 randomTarget 都返回 { id:'', name:'?' }，且不报任何错。
   if (!Array.isArray(data) || data.length === 0) {
     throw new Error('characters.json 为空或不是数组');
   }
+  dataVersion = createHash('sha256').update(bytes).digest('hex');
   return data;
 }
 

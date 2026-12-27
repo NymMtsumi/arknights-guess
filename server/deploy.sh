@@ -13,12 +13,13 @@ log() { echo "[deploy] $(date -Iseconds) $*" >> "$LOG_FILE"; }
 
 cd "$PROJECT_PATH"
 
-# ===== Step 1: 备份（非致命，失败不阻止部署） =====
+# ===== Step 1: 备份失败时保留当前版本，在拉取代码前停止 =====
 log "Step 1/6: backup..."
 if node server/backup-db.cjs >> "$LOG_FILE" 2>&1; then
   log " Backup OK"
 else
-  log " Backup FAILED (non-fatal — continuing)"
+  log " Backup FAILED — aborting deployment"
+  exit 1
 fi
 
 # ===== Step 2: 语法检查（扫描全部 server JS 文件，任一失败则中止） =====

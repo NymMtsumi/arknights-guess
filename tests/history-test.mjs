@@ -11,6 +11,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
 } });
 globalThis.window = { location: { hostname: 'localhost' } };
 const { mod: auth, cleanup } = await loadTsModule('src/lib/auth.ts');
+const { mod: stats, cleanup: cleanupStats } = await loadTsModule('src/lib/stats.ts');
 const key = 'arknights-guess-history';
 const history = () => JSON.parse(storage.get(key) || '[]');
 const write = rows => storage.set(key, JSON.stringify(rows));
@@ -33,11 +34,12 @@ beforeEach(() => {
     calls.push({ path, data });
     if (path === '/api/login') return Response.json({ player_key: account, username: 'tester', userId: 12, token: 'local-test' });
     if (path === '/api/logout') return Response.json({ ok: true });
-    const response = handler(path, data);
+    const response = await handler(path, data);
     return response instanceof Response ? response : Response.json(response);
   };
 });
 after(cleanup);
+after(cleanupStats);
 
 test('部分确认只归属成功记录，退出后未确认战绩仍可由原账号重试', async () => {
   storage.set('player_key', guest);
@@ -106,7 +108,6 @@ test('提交期间新增的记录不被覆盖，时间相同的记录按服务�
 });
 
 test('历史按两端一一对应合并，保留短时间内重复猜同一干员及每日挑战', async () => {
-  const { mod: stats } = await loadTsModule('src/lib/stats.ts');
   auth.setToken('mock');
   handler = () => ({ history: [
     single(5001), single(5001, { mode: 'daily' }), single(5100),
@@ -173,4 +174,57 @@ test('待确认的游客身份只由原账号重试，拒绝与当前账号不�
   assert.equal(calls.filter(item => item.path === '/api/link-player-key').length, 1);
   assert.ok(!calls.some(item => item.path === '/api/sync'));
   assert.equal(history()[0].player_key, guest);
+});
+
+test('登录后直接保存遇到断网，退出和切换账号均不清掉未确认记录', async () => {
+  await auth.login('tester', 'local');
+  handler = () => { throw new Error('simulated lost response'); };
+  stats.saveGameStats(true, 2, 'easy', 'A');
+  stats.saveMultiGameStats(multi);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(history().length, 2);
+  await auth.logout();
+  assert.equal(history().length, 2);
+  assert.equal(stats.loadHistory().length, 0);
+  calls.length = 0;
+  await auth.acceptLogin({ username: 'other', userId: 2, player_key: 'p_other', token: 'other' });
+  assert.equal(stats.loadHistory().length, 0);
+  assert.equal(calls.length, 0);
+  await auth.logout();
+  handler = path => path === '/api/sync' ? { results: ['dup'] } : { saved: true, duplicate: true };
+  await auth.login('tester', 'local');
+  assert.deepEqual(calls.slice(-2).map(item => item.path), ['/api/sync', '/api/save-game']);
+  assert.ok(history().every(row => !row._pendingFor && row.player_key === account));
+  await auth.logout();
+  assert.deepEqual(history(), []);
+});
+
+test('保存回执乱序到达时只确认原记录，猜测序列不写入本地历史', async () => {
+  await auth.login('tester', 'local');
+  let resolveFirst;
+  const first = new Promise(resolve => { resolveFirst = resolve; });
+  handler = (_path, data) => data.targetName === 'A' ? first : { saved: false };
+  const guesses = [{ id: 'test', t: 150, r: 1 }];
+  stats.saveGameStats(true, 2, 'easy', 'A', 'single', guesses);
+  stats.saveGameStats(false, 8, 'hard', 'B');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(calls.find(item => item.path === '/api/save-game').data.guesses, guesses);
+  assert.ok(!storage.get(key).includes('guesses'));
+  assert.ok(history().every(row => row._pendingFor === account));
+  resolveFirst({ saved: true });
+  await new Promise(resolve => setImmediate(resolve));
+  await auth.logout();
+  assert.deepEqual(history().map(row => row.targetName), ['B']);
+});
+
+test('每日挑战不走经典存档或登录补传，游客的多人战绩只保存在本地', async () => {
+  stats.saveMultiGameStats(multi);
+  assert.equal(calls.length, 0);
+  handler = () => ({ saved: true });
+  await auth.login('tester', 'local');
+  calls.length = 0;
+  stats.saveGameStats(true, 2, 'hard', 'A', 'daily');
+  await auth.migrateGuestDataToAccount(account);
+  assert.equal(calls.length, 0);
+  assert.equal(stats.loadHistory()[0].mode, 'daily');
 });

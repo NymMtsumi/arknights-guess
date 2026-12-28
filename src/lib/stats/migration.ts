@@ -68,6 +68,29 @@ async function upload(rows: Row[], account: string, send: Send, confirmed: Set<R
   }
 }
 
+// 直接保存和登录补传共用确认逻辑。用完整记录及数量匹配，兼容跨标签页重排和同毫秒对局。
+export function confirmHistory(account: string, confirmed: Iterable<object>) {
+  const accepted = new Map<string, number>();
+  for (const row of confirmed) {
+    const key = JSON.stringify(row);
+    accepted.set(key, (accepted.get(key) ?? 0) + 1);
+  }
+  const latest: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
+  if (Array.isArray(latest)) {
+    const updated = latest.map(row => {
+      if (row?._pendingFor !== account) return row;
+      const key = JSON.stringify(row);
+      const count = accepted.get(key) ?? 0;
+      if (!count) return row;
+      accepted.set(key, count - 1);
+      const saved = { ...row, player_key: account };
+      delete saved._pendingFor;
+      return saved;
+    });
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
+  }
+}
+
 const pendingAccounts = new Set<string>();
 
 export async function migrateGuestHistory(account: string, guests: readonly string[], send: Send) {
@@ -91,28 +114,7 @@ export async function migrateGuestHistory(account: string, guests: readonly stri
     try {
       await upload(rows, account, send, confirmed);
     } finally {
-      // 不用数组下标或裸时间戳回填。同步期间其他标签页可能增加、删除或重排记录。
-      if (confirmed.size) {
-        const accepted = new Map<string, number>();
-        for (const row of confirmed) {
-          const key = JSON.stringify(row);
-          accepted.set(key, (accepted.get(key) ?? 0) + 1);
-        }
-        const latest: unknown = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]');
-        if (Array.isArray(latest)) {
-          const updated = latest.map(row => {
-            if (row?._pendingFor !== account) return row;
-            const key = JSON.stringify(row);
-            const count = accepted.get(key) ?? 0;
-            if (!count) return row;
-            accepted.set(key, count - 1);
-            const saved = { ...row, player_key: account };
-            delete saved._pendingFor;
-            return saved;
-          });
-          localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
-        }
-      }
+      if (confirmed.size) confirmHistory(account, confirmed);
     }
   } catch {
     console.warn('[Auth] History sync incomplete. Local records retained.');

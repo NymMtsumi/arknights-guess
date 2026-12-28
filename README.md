@@ -18,6 +18,8 @@
 
 [排行榜](https://www.arknights-guess.online/leaderboard)按模式展示成绩。个人战绩可在[统计页](https://www.arknights-guess.online/stats)查看。
 
+经典和多人对局保存时如果断网，未确认的记录会留在这个浏览器里。请在同一浏览器重新登录原账号补传，补传前不要清除站点数据。每日挑战由服务端单独结算。
+
 ## 本地运行
 
 使用 Node.js 22 和 npm。以下命令都在仓库根目录执行。根目录锁文件包含前后端依赖，正常开发只需安装一次。安装时 `better-sqlite3` 会编译原生模块，需要 Python 和 C++ 编译工具链。

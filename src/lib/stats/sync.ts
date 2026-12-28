@@ -3,48 +3,24 @@
 import { getToken, getPlayerKey, apiCall } from '../auth';
 import {
   legacyRound, matchPayload, readCustom, MAX_HISTORY, type GuessLogEntry, type RawHistoryRecord,
-  type MultiGameRecord, type HistoryRecord,
+  type HistoryRecord,
 } from './model';
 
-/**
- * @param ts 与本地历史记录共用的同一个时间戳（毫秒）。省略时自取当前时间。
- *   本地副本和本请求代表同一局，时间戳必须是同一个值 —— 各读一次时钟会让
- *   两端差出几毫秒，mergeHistories 就无法把它们认成同一条（见 dedupKey 注释）。
- * @param guessLog 本局的**猜测序列 + 每步耗时**（见 `GuessLogEntry`）。可省略 ——
- *   服务端 `/api/save-game` 会做白名单校验后写进 `games.guess_log`；
- *   省略时该列保持 NULL（=「这局没采到序列」，训练时要显式排除）。
- */
-export async function saveGameToServer(won: boolean, guessCount: number, difficulty: string, targetName: string, ts?: number, guessLog?: GuessLogEntry[]): Promise<void> {
-  if (typeof window === 'undefined') return;
-
-  try {
-    const playerKey = getPlayerKey();
-
-    // 发送 ISO 字符串格式的时间戳（服务端期望字符串）
-    await apiCall('/api/save-game', {
-      method: 'POST',
-      body: JSON.stringify({
-        player_key: playerKey,
-        won,
-        guessCount,
-        difficulty,
-        targetName,
-        mode: 'single',
-        timestamp: new Date(ts ?? Date.now()).toISOString(),
-        // 空数组也发（语义上「这局没记到序列」）；服务端会把空数组当成 NULL
-        guesses: Array.isArray(guessLog) ? guessLog : [],
-      }),
-    });
-
-  } catch (err) {
-    console.warn('[Stats] Failed to save game to server:', err);
-  }
-}
-
-export async function saveMatchToServer(record: MultiGameRecord) {
-  await apiCall('/api/save-game', {
+/** 只提交对局字段。重试标记只存在于本机，猜测序列只随本次请求发送。 */
+export async function saveRecordToServer(record: HistoryRecord, guessLog?: GuessLogEntry[]) {
+  const body = 'rounds' in record ? matchPayload(record, record.player_key ?? null) : {
+    player_key: record.player_key ?? null,
+    won: record.won,
+    guessCount: record.guessCount,
+    difficulty: record.difficulty,
+    targetName: record.targetName,
+    mode: 'single',
+    timestamp: new Date(record.timestamp).toISOString(),
+    guesses: guessLog ?? [],
+  };
+  return apiCall<{ saved?: boolean }>('/api/save-game', {
     method: 'POST',
-    body: JSON.stringify(matchPayload(record, record.player_key ?? null)),
+    body: JSON.stringify(body),
   });
 }
 

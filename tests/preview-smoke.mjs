@@ -48,13 +48,13 @@ async function client(width) {
   await page.getByText(/预览站/).first().waitFor();
   const status = await page.evaluate(async url => (await fetch(url + 'api/health')).json(), base);
   assert.ok(status.ok && status.environment === 'preview');
+  await page.locator('select.multi-select').first().selectOption('easy');
   await page.getByText('创建 / 加入房间').click();
   return page;
 }
 
 try {
   const [a, b] = await Promise.all([client(1280), client(390)]);
-  await a.locator('select.multi-select').first().selectOption('easy');
   await a.getByText('创建房间', { exact: true }).click();
   await a.getByText('等待对手加入').waitFor();
   const code = (await a.locator('p').allTextContents()).map(t => t.trim()).find(t => /^\d{4}$/.test(t));

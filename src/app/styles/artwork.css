@@ -1,0 +1,94 @@
+/* ============================================
+   21. 插画槽位 + 首页重构 —— 稿子 index-v12.html 的配图类落地
+   ============================================
+   来源：桌面 NEW/index-v12.html（首页）、index-v12-modes.html（模式页）
+   资产：public/icons/ 下 11 张 PNG —— 命名见 public/icons/README.md，另加
+        draw-1..5.png（多人回合平局/超时的随机插图，稿子 modes:1389-1400）。
+
+   ⚠️ 特异性账（本文件最大的坑，第 3 次出现）：
+      本文件由 globals.css 顶部 @import 引入 → **先于** globals 的规则求值，
+      所以同特异性时 globals 赢。globals 里已有：
+         .menu-card                                                (0,1,0)
+         html[data-theme="blast"] .menu-card                       (0,2,1)
+         html:not([data-theme="blast"]) .menu-card  (0,3,1)
+      → 首页那几条**必须**打到 (0,3,2) 以上，即
+         html[data-ui="v12"] .ui-v12 .home-page .xxx
+      下面把这个前缀简记作「首页前缀」。
+      新类（.menu-title/.menu-tag/.artimg/.bchip/.mode-art 等）globals 里没有同名，
+      裸名即可，不必加前缀 —— 加了只会平白提高特异性，将来更难覆盖。
+
+   ⚠️ 首页卡片改造**只在 .home-page 子树内**：
+      .menu-card / .menu-icon 还被 src/app/game/page.tsx:302,322 的难度选择器复用，
+      全局改形态会连带改坏那一页（那页不在本次稿子覆盖范围内）。
+      同理 tests/solo-smoke.mjs:52 依赖 .menu-icon 选择器存在，类名一个都没删。
+*/
+
+/* ---------- 21.1 首页 hero 需要的稿子令牌 ----------
+   稿子 index-v12.html:67-90（light）/ :131-152（dark）。
+   --r-xl 走 --v12-r-xl：两者都声明在 <html> 上，所以 :root 上的 var() 能立刻解析到
+   （与 §1 那条 --r-md 的坑不同 —— 那里重绑发生在 .ui-v12(=<body>) 后代，追不回来）。
+   兜底值不能省：v12.css 未加载时 --v12-* 未定义。 */
+:root {
+  --r-xl: var(--v12-r-xl, 22px);
+
+  --hero-bg:
+    radial-gradient(78% 90% at 84% 0%, rgba(14, 156, 148, .20), transparent 62%),
+    radial-gradient(70% 82% at 6% 16%, rgba(52, 198, 160, .17), transparent 58%),
+    radial-gradient(60% 74% at 2% 100%, rgba(139, 99, 224, .10), transparent 56%),
+    radial-gradient(64% 74% at 100% 88%, rgba(63, 134, 199, .13), transparent 56%),
+    repeating-linear-gradient(120deg, transparent 0 44px, rgba(24, 60, 62, .022) 44px 45px),
+    linear-gradient(170deg, rgba(255, 255, 255, .60), rgba(248, 243, 233, .76));
+
+  --orb-a: rgba(14, 156, 148, .28);
+  --orb-b: rgba(31, 165, 102, .20);
+  --orb-c: rgba(63, 134, 199, .18);
+  --sweep: rgba(255, 255, 255, .55);
+
+  /* 标题渐变填充。稿子用「渐变 + background-clip:text + 整体 skewX」代替 CJK 合成斜体，
+     理由见 index-v12.html:296-304（合成斜体与文字裁剪叠用会切掉笔画悬挑）。 */
+  --t-fill: linear-gradient(95deg, #0c605c 0%, #0e9c94 30%, #28cdb2 55%, #14746f 78%, #0c605c 100%);
+  --t-glow: drop-shadow(0 1px 0 rgba(255, 255, 255, .72)) drop-shadow(0 10px 26px rgba(14, 156, 148, .28));
+}
+
+html[data-theme="blast"] {
+  --hero-bg:
+    radial-gradient(120% 100% at 12% 8%, rgba(103, 174, 230, .10), transparent 46%),
+    radial-gradient(110% 90% at 88% 12%, rgba(171, 141, 248, .09), transparent 44%),
+    radial-gradient(120% 110% at 50% 110%, rgba(52, 211, 145, .10), transparent 52%),
+    linear-gradient(180deg, rgba(20, 34, 38, .92), rgba(13, 24, 27, .96));
+
+  --orb-a: rgba(60, 224, 207, .16);
+  --orb-b: rgba(52, 211, 145, .13);
+  --orb-c: rgba(103, 174, 230, .12);
+  --sweep: rgba(255, 255, 255, .07);
+
+  --t-fill: linear-gradient(95deg, #ffffff 0%, #d6f6ed 30%, #6fdfc4 55%, #d0f5ec 80%, #ffffff 100%);
+  --t-glow: drop-shadow(0 4px 18px rgba(60, 224, 207, .28));
+}
+
+/* ---------- 21.2 通用图片类 ---------- */
+
+/* 稿子 index-v12.html:718 原样。所有插画槽位内部都用它。 */
+.artimg { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* 有图时给槽位留呼吸边 —— 素材已裁掉透明留白（export-assets.py 做的），
+   不留边会顶满描边框。稿子 index-v12.html:719,726、modes:844。 */
+.menu-icon.has-img { padding: 12px; }
+.dialog-img.has-img { padding: 12px; }
+.r-emoji.has-img { padding: 13px; }
+
+/* 装饰位（模式页顶部配图）。稿子 modes:837-842。
+   纯装饰 → 加载失败整块收起（.mode-art.is-fb），不留一块空白。 */
+.mode-art { display: flex; justify-content: center; align-items: center; margin: 0 0 15px; }
+.mode-art img {
+  display: block; width: auto; max-width: min(320px, 100%); max-height: 180px;
+  object-fit: contain;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .mode-art img { filter: drop-shadow(0 12px 20px color-mix(in srgb, var(--mc) 22%, transparent)); }
+}
+.mode-art.is-fb { display: none; }
+/* emoji 兜底块：.artimg 加载失败时由组件的 onError 换成它。稿子 modes:880。 */
+.img-fb { display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 84px; font-size: 38px; line-height: 1; }
+@media (max-width: 620px) { .mode-art img { max-height: 140px; } }

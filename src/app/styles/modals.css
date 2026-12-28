@@ -1,0 +1,128 @@
+/* ============================================
+   19. 全站四弹窗 —— 规则 / 更新日志 / 致谢 / 公告
+   ============================================
+   来源：index-v12-dialogs.html 的样式块（.dlg/.mdl/.mhd/.msec 等一组）。
+   四个弹窗共用同一副骨架，差别只在内容与顶边色条，所以这里写一次、四处复用。
+
+   结构约定（与稿子一致）：
+     .dlg            外框（顶边 3px 色条 + 玻璃底）—— 模态的「卡片」
+       .mdl          滚动体，max-height 封顶
+         .mhd        标题行（h2 + .x 关闭）
+         …内容…
+         .mfoot      底部行（左说明 / 右日期）
+
+   ⚠️ 变体只在 .dlg 上：默认黄条（可逆操作）、.dan 红条（不可逆）、.mc 主题色
+      （信息类，规则/更新日志/致谢/公告走这条）。色条颜色**不能**靠内容区分 ——
+      它表达的是「后果有多严重」。 */
+
+.dlg-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(276px, 1fr)); gap: 14px; }
+
+.dlg { position: relative; overflow: hidden; padding: 18px; border: 1px solid var(--line);
+  border-radius: var(--r-lg); background: var(--panel-1);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-pop); }
+/* 顶边色条：默认取警告色 = 「可逆」，避免漏加变体时看着像危险操作 */
+.dlg::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--warn), transparent 85%); }
+.dlg.dan::before { background: linear-gradient(90deg, var(--danger), transparent 85%); }
+.dlg.mc::before  { background: linear-gradient(90deg, var(--mc), transparent 85%); }
+
+.dlg .tagx { position: absolute; top: 14px; right: 16px; font-family: var(--f-en); font-size: 9.5px;
+  font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
+.dlg .dt { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 700; }
+.dlg .di { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%;
+  flex: 0 0 auto; font-family: var(--f-en); font-size: 12px; font-weight: 800;
+  color: var(--warn); background: var(--warn-soft); border: 1px solid var(--warn-line); }
+.dlg.dan .di { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
+.dlg.mc .di  { color: var(--mc); background: var(--mc-tint); border-color: var(--mc-soft); }
+.dlg .db { margin: 12px 0 15px; font-size: 12.5px; color: var(--text-2); line-height: 1.78; }
+.dlg .db b { color: var(--text); }
+.dlg .db code { font-family: var(--f-mono); font-size: 11.5px; color: var(--text);
+  padding: 1px 6px; border-radius: 4px; background: var(--panel-3); }
+.dlg .df { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* —— 弹窗本体 ——
+   这是模态，不是页面里的卡片，所以给它「遮罩里的一屏」的观感：高度封顶 + 内部滚动。
+   规则与更新日志都会超出一屏，这是它们的真实形态，不是异常。 */
+.mdl { max-height: 520px; overflow-y: auto; }
+
+/* 标题行。四个弹窗共用 —— 各画一套的话四份稿会长出四个不同的关闭按钮位置。 */
+.mhd { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.mhd h2 { font-size: 17px; font-weight: 800; letter-spacing: .02em; }
+.mhd .x { flex: 0 0 auto; width: 28px; height: 28px; display: grid; place-items: center;
+  font-size: 14px; color: var(--text-3); background: transparent; border: 1px solid var(--line);
+  border-radius: var(--r-sm); cursor: pointer; transition: color .18s, border-color .18s; }
+.mhd .x:hover { color: var(--text); border-color: var(--line-strong); }
+
+.msec { margin-top: 18px; }
+.msec > h3 { margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+
+/* —— 规则：五步是有先后次序的流程，所以用序号。编号在这里承载信息，不是装饰。—— */
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.steps li { position: relative; padding: 5px 0 5px 27px; font-size: 12.5px;
+  color: var(--text-2); line-height: 1.7; counter-increment: s; }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 5px;
+  width: 18px; height: 18px; display: grid; place-items: center;
+  font-family: var(--f-en); font-size: 10px; font-weight: 700;
+  color: var(--mc); background: var(--mc-tint); border-radius: 50%; }
+
+/* —— 颜色含义 ——
+   色块必须真的用那个颜色：整条规则的意义就是「看到这个颜色代表什么」，
+   画成同色等于没画。 */
+.crow { display: flex; align-items: baseline; gap: 8px; padding: 6px 0;
+  font-size: 12.5px; line-height: 1.7; }
+.crow .sw2 { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+.crow .cn2 { font-weight: 700; }
+.crow .cd2 { color: var(--text-3); }
+.sw-ok { background: var(--ok); } .sw-warn { background: var(--warn); } .sw-no { background: var(--no); }
+.k-ok { color: var(--ok); } .k-warn { color: var(--warn); } .k-no { color: var(--text-3); }
+
+.rlist { margin: 0; padding: 0; list-style: none; }
+.rlist li { position: relative; padding: 4px 0 4px 15px; font-size: 12px;
+  color: var(--text-2); line-height: 1.72; }
+.rlist li::before { content: ''; position: absolute; left: 0; top: 12px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--text-3); opacity: .55; }
+
+.tip { margin-top: 16px; padding: 11px 14px; border-radius: var(--r-md);
+  font-size: 12px; color: var(--text-2); line-height: 1.75;
+  background: var(--mc-tint); border: 1px solid var(--mc-soft); }
+
+/* —— 更新日志：按日期分组。日期用等宽字，方便纵向扫读。—— */
+.log .ent { padding: 13px 0; border-bottom: 1px solid var(--line); }
+.log .ent:last-child { border-bottom: none; padding-bottom: 0; }
+.log .d2 { font-family: var(--f-mono); font-size: 11px; font-weight: 700;
+  color: var(--mc); letter-spacing: .04em; }
+.log ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.log li { position: relative; padding: 3px 0 3px 14px; font-size: 12px;
+  color: var(--text-2); line-height: 1.72; }
+.log li::before { content: ''; position: absolute; left: 0; top: 11px;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--mc); opacity: .55; }
+
+/* —— 致谢名单 —— */
+.dev { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line);
+  transition: background .18s; }
+.dev:last-child { border-bottom: none; }
+/* 悬停底色写在这里，而不是 React 的 onMouseEnter/Leave 直接改 style ——
+   后者在 mouseLeave 时把背景写成 var(--card-soft)，于是「悬停过一次」的行
+   会长期留一层浅底（移出后回不到透明）。CSS :hover 没有这个残留态。 */
+.dev:hover { background: var(--mc-tint); }
+.dev .dn { font-size: 13px; font-weight: 700; }
+.dev .dr { margin-top: 3px; font-size: 11.5px; color: var(--text-3); }
+
+/* —— 公告：正文由运营在后台写，宽度与行高按长文设 —— */
+.anc { font-size: 12.5px; color: var(--text-2); line-height: 1.85; }
+.anc p { margin: 0 0 10px; }
+.anc p:last-child { margin-bottom: 0; }
+.anc b { color: var(--text); }
+.mfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.mfoot .d3 { font-family: var(--f-mono); font-size: 11px; color: var(--text-3); }
+
+/* —— 模态遮罩 ——
+   稿子里没有这一层（它把弹窗平铺成卡片给人看形态），但线上必须有：
+   没有遮罩就没有「点击外部关闭」的落点，也没法把背景压暗。
+   四个弹窗共用 .modal-mask，避免各写一套 rgba。 */
+.modal-mask { position: fixed; inset: 0; z-index: 50; display: flex;
+  align-items: center; justify-content: center; padding: 16px;
+  background: rgba(0, 0, 0, .7); }
+.modal-mask > .dlg { width: 100%; max-width: 32rem; }

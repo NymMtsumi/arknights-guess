@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 
 // 模式页顶部的装饰插画。样式：v12-components.css §21.2（稿子 modes:837-842）。
@@ -12,7 +13,7 @@ export function ModeArt({ src }: { src: string }) {
 
   return (
     <div className={failed ? 'mode-art is-fb' : 'mode-art'}>
-      <img src={src} alt="" aria-hidden="true" onError={() => setFailed(true)} />
+      <Image width={320} height={180} src={src} alt="" aria-hidden="true" onError={() => setFailed(true)} />
     </div>
   );
 }

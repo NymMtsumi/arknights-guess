@@ -1,5 +1,5 @@
 /* 主题对比度回归：实心按钮 = background:var(--primary) + color:var(--bg)。
-   直接解析 globals.css 里的真实令牌值，避免手算和文档漂移。
+   直接解析 styles/theme.css 中的基础令牌值，避免手算和文档漂移。
    运行：node tests/contrast-check.mjs   （AA 正文阈值 4.5:1） */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // 可选参数覆盖被测文件，便于对拍「改动前后」而不必真的去改源码
-const target = process.argv[2] || join(root, 'src/app/globals.css');
+const target = process.argv[2] || join(root, 'src/app/styles/theme.css');
 const css = readFileSync(target, 'utf8');
 
 const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
@@ -60,7 +60,7 @@ for (const [name, selector] of THEMES) {
 
 // --primary 反过来当文字用在 --bg 上，浅色主题同样要过
 const rootTk = tokens(':root {');
-if (rootTk) {
+if (rootTk?.primary && rootTk.bg) {
   const cr = contrast(rootTk.primary, rootTk.bg);
   const ok = cr >= AA;
   if (!ok) failures++;
@@ -72,4 +72,4 @@ if (failures) {
   console.log(`✗ ${failures} 项未达标`);
   process.exit(1);
 }
-console.log('✓ 全部主题按钮对比度达标 (WCAG AA 4.5:1)');
+console.log('✓ 基础令牌对比度达标 (WCAG AA 4.5:1)');

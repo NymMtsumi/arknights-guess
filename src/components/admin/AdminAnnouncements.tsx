@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
@@ -32,19 +33,21 @@ export default function AdminAnnouncements() {
 
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     try {
-      const res = await fetch(`${baseUrl}/api/announcements`);
+      const res = await fetch(`${baseUrl}/api/announcements`, { signal });
       const data = await res.json();
+      if (signal.aborted) return;
       if (Array.isArray(data)) setItems(data);
     } catch {
+      if (signal.aborted) return;
       // 静默失败
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [baseUrl]);
 
-  useEffect(() => { load(); }, [load]);
+  const load = useRefresh(request);
 
   const publish = async () => {
     if (!title.trim() || !content.trim()) {

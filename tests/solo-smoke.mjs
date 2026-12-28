@@ -69,6 +69,8 @@ async function main() {
     const enemies = JSON.parse(await readFile(join(ROOT, 'src', 'data', 'enemy-characters.json'), 'utf8'));
     await page.goto(`${FRONTEND_ORIGIN}/game`, { waitUntil: 'load' });
     await page.getByRole('button', { name: '敌方猜谜' }).click();
+    await page.waitForURL('**/enemy');
+    await page.getByRole('heading', { name: '敌方单位猜谜' }).waitFor();
     const hard = page.locator('.menu-card', { hasText: '困难' });
     check('s1b.敌方困难题库包含全部单位', (await hard.innerText()).includes(`${enemies.length} 个全部单位`));
     await hard.click();

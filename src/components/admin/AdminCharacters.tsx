@@ -1,5 +1,6 @@
 'use client';
 
+import { useRefresh } from '@/hooks/useRefresh';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
@@ -58,7 +59,7 @@ export default function AdminCharacters() {
   const [pageSize, setPageSize] = useState(30);
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
       const token = getToken();
@@ -69,25 +70,28 @@ export default function AdminCharacters() {
       if (search) params.set('search', search);
       if (rarityFilter > 0) params.set('rarity', String(rarityFilter));
       const res = await fetch(`${baseUrl}/api/admin/characters?${params}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) {
         const d = await res.json();
         throw new Error(d.error || t('admin.common.loadFailed'));
       }
       const data: CharPage = await res.json();
+      if (signal.aborted) return;
+      setError('');
       setChars(data.characters);
       setTotal(data.total);
       setPage(data.page);
       setTotalPages(data.totalPages);
     } catch (err) {
+      if (signal.aborted) return;
       setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [baseUrl, page, search, rarityFilter, sortKey, sortDir, pageSize, t]);
 
-  useEffect(() => { load(); }, [load]);
+  const load = useRefresh(request);
 
   /* 干员列表默认按名字升序（A→Z 更符合找人的直觉），其余列表默认按时间降序。
      所以这里换列时的兜底方向也跟着列走，见 toggleSort。 */

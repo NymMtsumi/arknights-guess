@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
@@ -25,25 +26,28 @@ export default function AdminDashboard() {
 
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     try {
       const token = getToken();
       const res = await fetch(`${baseUrl}/api/admin/dashboard`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) {
         const d = await res.json();
         throw new Error(d.error || t('admin.common.loadFailed'));
       }
       const d: DashboardData = await res.json();
+      if (signal.aborted) return;
+      setError('');
       setData(d);
     } catch (err) {
+      if (signal.aborted) return;
       setError(errorMessage(err));
     }
-    setLoading(false);
+    if (!signal.aborted) setLoading(false);
   }, [baseUrl, t]);
 
-  useEffect(() => { load(); }, [load]);
+  useRefresh(request);
 
   if (loading) {
     return <div className="card"><div className="sk"><i /><i /><i /><i /></div></div>;

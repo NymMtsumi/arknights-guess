@@ -1,0 +1,58 @@
+/* 首页快捷链接 */
+.bchip {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 15px;
+  font-family: var(--f-cn); font-size: 12.5px;
+  color: var(--text-2);
+  background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px;
+  cursor: pointer; text-decoration: none;
+  backdrop-filter: blur(8px);
+  transition: color .2s, border-color .2s, background .2s, transform .15s, box-shadow .3s;
+}
+.bchip:hover {
+  color: var(--primary); border-color: var(--line-strong);
+  background: var(--primary-soft);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px -6px var(--glow-soft);
+  text-shadow: 0 0 12px var(--glow-soft);
+}
+.bchip .enu { font-size: 14px; }
+
+/* ---------- 21.6 结算弹窗主图槽位 ----------
+   稿子 index-v12.html:605-613 的 .dialog-img（108px 圆角井 + 胜负描边/光环）。
+   线上 GameEndDialog.tsx 原是一个 4rem 的裸 emoji div（无类名），这里给它一个真正的槽位。 */
+.dialog-img {
+  position: relative;
+  width: 108px; height: 108px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 24px; overflow: hidden;
+  background: var(--panel-2); border: 1px solid var(--line);
+  font-size: 46px; line-height: 1;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  .dlg.dan .dialog-img {
+    border-color: color-mix(in srgb, var(--danger) 34%, var(--line));
+    box-shadow: 0 0 0 6px var(--danger-soft);
+  }
+  .dlg.mc .dialog-img {
+    border-color: color-mix(in srgb, var(--ok) 34%, var(--line));
+    box-shadow: 0 0 0 6px var(--ok-soft);
+  }
+}
+/* 结算弹窗居中 + 主图放大（用户要求，稿无此规定）。
+   ⚠️ 必须挂在 .end-dlg 上而不是 .dlg：.dlg 是全站 9 个弹窗共用的类，
+      在它上面加 align-items:center 会把规则/公告/认证等弹窗的排版一起改掉。
+      .dlg 自身是 flex-direction:column 且默认 align-items:stretch，
+      所以主图此前贴左 —— 这就是「没有居中」的成因。 */
+.dlg.end-dlg { align-items: center; text-align: center; }
+/* meta-row / 按钮行本身就带 justify-content，这里只把 meta-row 拉回中间 */
+.dlg.end-dlg .meta-row { justify-content: center; }
+/* 主图：108 → 132，padding 12 → 10，可见图 84px → 112px */
+.dlg.end-dlg .dialog-img { width: 132px; height: 132px; border-radius: 28px; }
+.dlg.end-dlg .dialog-img.has-img { padding: 10px; }
+
+@media (max-width: 620px) {
+  .dialog-img { width: 92px; height: 92px; }
+  /* 上面的 .dlg.end-dlg .dialog-img 是 (0,3,0)，压得过这条 (0,1,0) —— 窄屏要显式收回来 */
+  .dlg.end-dlg .dialog-img { width: 112px; height: 112px; }
+}

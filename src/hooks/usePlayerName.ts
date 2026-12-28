@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useBrowserValue } from './useBrowserValue';
 import { getUser, getServerUrl } from '@/lib/auth';
 
 const NICK_KEY = 'liyiba-nickname';
@@ -24,47 +25,33 @@ function saveNick(n: string) {
  * @returns setPlayerName — 受控输入更新（不持久化）
  * @returns savePlayerName — 受控输入 + 持久化
  */
-export function usePlayerName() {
-  const [playerName, setPlayerName] = useState('');
-  const userSetRef = useRef(false); // Fix M4-5: 防止 guest identity API 覆盖用户输入
-
-  // 客户端挂载时初始化名字
-  useEffect(() => {
-    const stored = loadNick();
-    if (stored) {
-      setPlayerName(stored);
-      userSetRef.current = true;
-      return;
-    }
-
+export function usePlayerName(preferStored = true) {
+  const initial = useBrowserValue(() => {
     const user = getUser();
-    if (user) {
-      const name = user.nickname || user.username;
-      if (name) {
-        setPlayerName(name.slice(0, MAX_LENGTH));
-        userSetRef.current = true;
-        return;
-      }
-    }
+    const name = (preferStored && loadNick()) || user?.nickname || user?.username || '';
+    return preferStored ? name.slice(0, MAX_LENGTH) : name;
+  }, null);
+  const [typed, setPlayerName] = useState<string | null>(null);
+  const [guest, setGuest] = useState('');
+  const playerName = typed ?? (initial || guest);
 
-    // 游客身份 API
+  useEffect(() => {
+    if (initial !== '' || typed !== null) return;
     const controller = new AbortController();
-    fetch(`${getServerUrl()}/api/guest-identity`, { signal: controller.signal })
+    fetch(getServerUrl() + '/api/guest-identity', { signal: controller.signal })
       .then(res => res.json())
-      .then(data => {
-        // Fix M4-5: 如果用户已手动输入了名字，不覆盖
-        if (!userSetRef.current && data.displayName) {
-          setPlayerName(data.displayName.slice(0, MAX_LENGTH));
+      .then(({ displayName }) => {
+        if (!controller.signal.aborted && typeof displayName === 'string') {
+          setGuest(preferStored ? displayName.slice(0, MAX_LENGTH) : displayName);
         }
       })
-      .catch(() => { /* 静默失败 */ });
+      .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [initial, preferStored, typed]);
 
   /** 持久化名字并更新 state */
   const savePlayerName = useCallback((name: string) => {
     const trimmed = name.trim().slice(0, MAX_LENGTH);
-    userSetRef.current = true;
     setPlayerName(trimmed);
     saveNick(trimmed);
   }, []);

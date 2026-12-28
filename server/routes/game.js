@@ -202,6 +202,19 @@ export function registerGameRoutes({ db, verifyToken, checkRateLimit, getClientI
       }
     }
 
+    // 已登录用户可能在提交成功后丢失响应。仅对迁移重试比较完整存档，
+    // 使用 idx_games_user_ts 限定同一用户、同一毫秒，不合并不同赛制的对局。
+    if (body.source === 'guest-history' && (mode === 'multi' || mode === 'custom')) {
+      if (!userId) return jsonResponse(res, { error: '请先登录' }, 401);
+      const previous = db.prepare(`
+        SELECT id FROM games
+        WHERE user_id = ? AND timestamp = ? AND mode = ? AND target_name = ?
+          AND difficulty = ? AND won = ? AND guess_count = ? AND multi_data IS ?
+        LIMIT 1
+      `).get(userId, timestamp, mode, targetName, difficulty, won ? 1 : 0, guessCount, multiData);
+      if (previous) return jsonResponse(res, { saved: true, duplicate: true, id: previous.id });
+    }
+
     // 防刷榜：单身份单日存档上限（配合 IP 限流兜底）
     const dayStart = new Date().toISOString().slice(0, 10);
     const todayCount = userId

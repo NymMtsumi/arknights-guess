@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback, useMemo } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
@@ -67,7 +68,7 @@ export default function AdminAuditLog() {
   const [pageSize, setPageSize] = useState(30);
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
       const token = getToken();
@@ -77,18 +78,21 @@ export default function AdminAuditLog() {
       });
       if (actionFilter) params.set('action', actionFilter);
       const res = await fetch(`${baseUrl}/api/admin/audit-log?${params}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(t('admin.common.loadFailed'));
       const data: LogPage = await res.json();
+      if (signal.aborted) return;
+      setError('');
       setLogs(data.logs);
       setTotal(data.total);
       setPage(data.page);
       setTotalPages(data.totalPages);
     } catch (err) {
+      if (signal.aborted) return;
       setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [baseUrl, page, actionFilter, sortKey, sortDir, pageSize, t]);
 
@@ -113,7 +117,7 @@ export default function AdminAuditLog() {
     );
   };
 
-  useEffect(() => { load(); }, [load]);
+  useRefresh(request);
 
   const actionOptions = useMemo(() => [
     { value: '', label: t('admin.audit.actionAll') },

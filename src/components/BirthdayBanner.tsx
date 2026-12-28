@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useState, useSyncExternalStore } from 'react';
 import { useI18n } from '@/lib/i18n';
 
 // 干员生日横幅。位置：首页 HeroSection 与 .menu-grid 之间（page.tsx）。
@@ -15,19 +16,23 @@ import { useI18n } from '@/lib/i18n';
 const BIRTHDAY_MONTH = 8; // 9 月（0 基）
 const BIRTHDAY_DAY = 22;
 
+function birthdayToday() {
+  const now = new Date();
+  return now.getMonth() === BIRTHDAY_MONTH && now.getDate() === BIRTHDAY_DAY;
+}
+
+function watchDate(refresh: () => void) {
+  document.addEventListener('visibilitychange', refresh);
+  const handle = window.setInterval(refresh, 60_000);
+  return () => {
+    document.removeEventListener('visibilitychange', refresh);
+    window.clearInterval(handle);
+  };
+}
+
 export function BirthdayBanner() {
   const { t } = useI18n();
-  const [isBirthday, setIsBirthday] = useState(false);
-
-  // ⚠️ 日期判断必须放在挂载之后，**不能**写在渲染里。
-  //    本页是 output:"export" 静态导出：构建时预渲染成 HTML，构建机的日期与
-  //    访问者本地日期不是同一天，渲染期 new Date() 会产出
-  //    「构建当天有横幅、次日客户端渲染没有」的水合不一致（React 报 recoverable error）。
-  //    先渲染 null、挂载后按本地日期开 —— 服务端与首帧客户端都是 null，完全一致。
-  useEffect(() => {
-    const now = new Date();
-    setIsBirthday(now.getMonth() === BIRTHDAY_MONTH && now.getDate() === BIRTHDAY_DAY);
-  }, []);
+  const isBirthday = useSyncExternalStore(watchDate, birthdayToday, () => false);
 
   // 插画加载失败时整块收起，不留破图（同 ModeArt 的处理）。
   const [artFailed, setArtFailed] = useState(false);
@@ -58,7 +63,7 @@ export function BirthdayBanner() {
 
       {!artFailed && (
         <div className="bday-art">
-          <img
+          <Image
             src="/icons/draw-2.png"
             alt={t('bday.alt')}
             width={407}

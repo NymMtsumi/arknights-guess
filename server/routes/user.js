@@ -456,20 +456,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
     if (limit < 1) limit = 1;
     if (limit > 200) limit = 200;
 
-    // 按 user_id 查询（一级归属），不再仅靠 player_key
-    //
-    // ⚠️ 这一条本没有 mode 谓词（daily / custom 都照发），海龟汤是**第一个**被排除的 mode。
-    //    为什么必须排除：前端 `fetchHistoryFromServer` 对认不出的 mode 会**丢掉 mode 字段**、
-    //    按 GameRecord 的形状返回；统计页历史表的「模式」列于是走经典分支，把海龟汤顶着一个
-    //    「困难」徽标显示成经典对局。而统计页拿到合并结果后**会写回 localStorage**，
-    //    这种错标一旦落盘就是长期存在的。要么为它新造一套徽标（设计稿没覆盖，不自行推导），
-    //    要么就别让它进那张表 —— 用户的决策是「海龟汤只进专属榜」，选后者。
-    //    库里的行仍然保留（建榜要用），只是不进个人历史。
-    //    bot 同理并进来：它的 difficulty 列存的是**人机档位**（easy/medium/hard），
-    //    进了这张表会被套上「简单/困难」徽标显示成经典对局，比海龟汤更容易误读
-    //    （海龟汤至少 difficulty 是真的题库难度，bot 的 difficulty 根本不是难度）。
-    //    而且 bot 的 guess_count 是**整场 BO5 的累计次数**，与经典单人的「一局几次」
-    //    不同量纲，混进同一列会让历史表「猜测次数」列失去可比性。
+    // 只取当前账号历史。人机与海龟汤只进入各自的专属榜。
     const rows = db.prepare(
       'SELECT won, guess_count, difficulty, target_name, timestamp, mode, multi_data FROM games WHERE user_id = ? AND mode NOT IN (\'turtle\', \'bot\') ORDER BY timestamp DESC LIMIT ?'
     ).all(auth.userId, limit);

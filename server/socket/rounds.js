@@ -45,7 +45,7 @@ export function createRounds({ io, roomPlayerIndex, onlinePlayers }) {
     room._roundTimer = timer;
 
     io.to(room.code).emit('round_start', {
-      startTime: Date.now(), timeLimit: roundTime,
+      startTime: Date.now(), timeLimit: roundTime, bestOf: room.bestOf,
       score: score(room), difficulty: room.difficulty || 'hard',
       players: Array.from(room.players.entries()).map(([id, p]) => ({ id, name: p.name, wins: p.wins })),
       ...roomConfig(room),

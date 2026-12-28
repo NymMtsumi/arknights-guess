@@ -9,7 +9,7 @@
  * 于是这三样东西必须同时成立，且**任一处改动都不会报错、只会静默错位**：
  *   1. 两份词条清单逐字同序（不同 → 自己与对手的棋盘两列对调）
  *   2. `artist` 恒在**最后**（插到中间 → 下标 10 不再是 artist）
- *   3. 写入端 `server/socket/guesses.js` 的行序与读取端 `multiplayer/page.tsx`
+ *   3. 写入端 `server/socket/guesses.js` 的行序与读取端 `multiplayer/reconnect.ts`
  *      的下标表一一对应
  *
  * 这类错位的表现是「格子颜色不对」而不是崩溃，人工 review 极难发现
@@ -74,10 +74,10 @@ if (!eq(ALL.slice(0, F.ATTR_KEYS.length), F.ATTR_KEYS)) {
 const ROW_LEN = 1 + ALL.length;
 
 // 3. 读取端：每个 `xxx: s(row?.[n])` 的下标必须与 ALL_ATTR_KEYS 的顺序对齐
-const mp = readFileSync(join(ROOT, 'src/app/multiplayer/page.tsx'), 'utf8');
+const mp = readFileSync(join(ROOT, 'src/lib/multiplayer/reconnect.ts'), 'utf8');
 const readerBlock = mp.match(/function rowToComparisons[\s\S]*?\n\}/);
 if (!readerBlock) {
-  fails.push('src/app/multiplayer/page.tsx 找不到 rowToComparisons（读取端锚点没了，本哨兵需要同步更新）');
+  fails.push('src/lib/multiplayer/reconnect.ts 找不到 rowToComparisons（读取端锚点没了，本哨兵需要同步更新）');
 } else {
   const pairs = [...readerBlock[0].matchAll(/(\w+):\s*s\(row\?\.\[(\d+)\]\)/g)]
     .map(([, key, idx]) => [key, Number(idx)]);

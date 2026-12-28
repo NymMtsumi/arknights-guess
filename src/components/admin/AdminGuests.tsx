@@ -1,5 +1,6 @@
 'use client';
 
+import { useRefresh } from '@/hooks/useRefresh';
 import { useState, useEffect, useCallback } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
@@ -38,7 +39,7 @@ export default function AdminGuests() {
   const [pageSize, setPageSize] = useState(30);
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
       const token = getToken();
@@ -48,25 +49,28 @@ export default function AdminGuests() {
       });
       if (search) params.set('search', search);
       const res = await fetch(`${baseUrl}/api/admin/guests?${params}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || t('admin.common.loadFailed'));
       }
       const data: GuestPage = await res.json();
+      if (signal.aborted) return;
+      setError('');
       setGuests(data.guests);
       setTotal(data.total);
       setPage(data.page);
       setTotalPages(data.totalPages);
     } catch (err) {
+      if (signal.aborted) return;
       setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [baseUrl, page, search, sortKey, sortDir, pageSize, t]);
 
-  useEffect(() => { load(); }, [load]);
+  useRefresh(request);
 
   useEffect(() => {
     const timer = setTimeout(() => {

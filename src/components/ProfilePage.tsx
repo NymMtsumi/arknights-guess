@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { fetchMe, updateProfile, AuthError, clearAuth, logout } from '@/lib/auth';
@@ -23,14 +24,16 @@ export function ProfilePage() {
   const [msg, setMsg] = useState('');
 
   // 加载用户信息
-  const loadProfile = useCallback(async () => {
+  const loadProfile = useCallback(async (signal: AbortSignal) => {
     setLoading(true); setError('');
     try {
-      const data = await fetchMe();
+      const data = await fetchMe(signal);
+      if (signal.aborted) return;
       setUserState(data);
       setStats(data.stats);
       setNickname(data.nickname || '');
     } catch (err) {
+      if (signal.aborted) return;
       if (err instanceof AuthError) {
         setError(t('profile.sessionExpired'));
         clearAuth();
@@ -38,12 +41,12 @@ export function ProfilePage() {
         setError(errorMessage(err) || t('profile.loadFailed'));
       }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [t]);
 
   // 首次加载
-  useEffect(() => { loadProfile(); }, [loadProfile]);
+  useRefresh(loadProfile);
 
   // 保存修改
   const handleSave = async () => {

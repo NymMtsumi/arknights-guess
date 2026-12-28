@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useSetting } from './useBrowserValue';
 
 // 主题只剩两个：light 与 blast（青黑）。
 // 曾经有第三个 blast-wine（酒红），已整体删除 —— 见下方 LEGACY_WINE 的迁移说明。
@@ -43,24 +44,8 @@ function applyTheme(theme: Theme) {
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(DEFAULT_THEME);
-  const [mounted, setMounted] = useState(false);
-
-  // 初始化主题（客户端执行一次）
-  useEffect(() => {
-    const current = getStoredTheme();
-    setThemeState(current);
-    applyTheme(current);
-    setMounted(true);
-  }, []);
-
-  const setTheme = useCallback((newTheme: Theme) => {
-    setThemeState(newTheme);
-    applyTheme(newTheme);
-    try {
-      localStorage.setItem(STORAGE_KEY, newTheme);
-    } catch { /* ignore */ }
-  }, []);
+  const { value: theme, write: setTheme, mounted } = useSetting<Theme>(STORAGE_KEY, getStoredTheme, DEFAULT_THEME);
+  useEffect(() => { if (mounted) applyTheme(theme); }, [theme, mounted]);
 
   const toggleTheme = useCallback(() => {
     // 循环：light → blast → light → ...

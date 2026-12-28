@@ -21,7 +21,6 @@ export default function DailyPage() {
   const [guessError, setGuessError] = useState('');
   const [authError, setAuthError] = useState(false); // 401 登录过期，持久显示
   const guessErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dialogTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [countdown, setCountdown] = useState('');
 
   const { status, target, guesses, remainingGuesses, previousResult, error, initDaily, submitGuess, giveUp } = store;
@@ -52,20 +51,11 @@ export default function DailyPage() {
   // 游戏结束时弹窗（服务端已在 /api/daily/guess 中自动保存战绩）
   const prevStatus = useRef(status);
   useEffect(() => {
-    if (prevStatus.current === 'playing' && (status === 'won' || status === 'lost')) {
-      if (status === 'won') {
-        setDialogReady(false);
-        dialogTimer.current = setTimeout(() => setDialogReady(true), 800);
-      } else {
-        setDialogReady(true);
-      }
-    }
-    if (status === 'playing') {
-      setDialogReady(false);
-      if (dialogTimer.current) { clearTimeout(dialogTimer.current); dialogTimer.current = null; }
-    }
+    const finished = prevStatus.current === 'playing' && (status === 'won' || status === 'lost');
     prevStatus.current = status;
-    return () => { if (dialogTimer.current) { clearTimeout(dialogTimer.current); dialogTimer.current = null; } };
+    if (!finished) return;
+    const timer = setTimeout(() => setDialogReady(true), status === 'won' ? 800 : 0);
+    return () => clearTimeout(timer);
   }, [status]);
 
   // 心跳：告知服务器正在玩游戏
@@ -306,7 +296,7 @@ export default function DailyPage() {
       </div>
 
       {/* 结算弹窗 */}
-      {!dialogClosed && dialogReady && (
+      {(status === 'won' || status === 'lost') && !dialogClosed && dialogReady && (
         <GameEndDialog
           status={status}
           target={target}

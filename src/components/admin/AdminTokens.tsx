@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
@@ -28,24 +29,27 @@ export default function AdminTokens() {
 
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     try {
       const token = getToken();
       const res = await fetch(`${baseUrl}/api/admin/tokens`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) throw new Error(t('admin.common.loadFailed'));
       const data = await res.json();
+      if (signal.aborted) return;
+      setError('');
       setTokens(data.tokens || data);
     } catch (err) {
+      if (signal.aborted) return;
       setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [baseUrl, t]);
 
-  useEffect(() => { load(); }, [load]);
+  const load = useRefresh(request);
 
   const createToken = async () => {
     if (!name.trim()) { setError(t('admin.tokens.nameRequired')); return; }

@@ -1,0 +1,138 @@
+/* ---------- 21.3 首页 hero ----------
+   稿子 index-v12.html:246-355。globals 的 .home-hero 是 flex 居中 + 大 min-height +
+   blast 主题下两个伪元素（菱形轨道 + 斜光条）；V12 改成稿子的「圆角卡 + 光斑 + 斜扫光」，
+   所以那两条伪元素要显式 content:none 关掉，否则会和新光斑叠在一起。 */
+html[data-ui="v12"] .ui-v12 .home-page .home-hero {
+  min-height: 0;
+  display: block;
+  margin: 22px 0 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--hero-bg);
+  box-shadow: var(--sh-card);
+  transition: background-color .4s ease, border-color .4s ease;
+}
+html[data-ui="v12"] .ui-v12 .home-page .home-hero::before,
+html[data-ui="v12"] .ui-v12 .home-page .home-hero::after { content: none; }
+
+.home-hero .hero-inner {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 64px 30px 54px;
+}
+
+/* 漂浮光斑。稿子 index-v12.html:258-266。 */
+.home-hero .orb { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+  filter: blur(28px); opacity: .9; }
+.home-hero .orb-a { width: 220px; height: 220px; left: -40px; top: -30px;
+  background: radial-gradient(circle, var(--orb-a), transparent 68%); animation: drift-a 16s ease-in-out infinite; }
+.home-hero .orb-b { width: 190px; height: 190px; right: -34px; top: 10%;
+  background: radial-gradient(circle, var(--orb-c), transparent 68%); animation: drift-b 19s ease-in-out infinite; }
+.home-hero .orb-c { width: 240px; height: 240px; right: 12%; bottom: -110px;
+  background: radial-gradient(circle, var(--orb-b), transparent 68%); animation: drift-a 22s ease-in-out infinite reverse; }
+@keyframes drift-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(18px, 14px) scale(1.06); } }
+@keyframes drift-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-14px, 10px) scale(.96); } }
+
+/* 斜向循环扫光。稿子 index-v12.html:267-274。 */
+.home-hero .sweep { position: absolute; z-index: 0; pointer-events: none;
+  top: -20%; left: -80%; width: 52%; height: 140%;
+  background: linear-gradient(105deg, transparent, var(--sweep), transparent);
+  transform: rotate(9deg);
+  animation: sweep-x 7.5s ease-in-out infinite; }
+@keyframes sweep-x { 0% { left: -80%; } 55% { left: 130%; } 100% { left: 130%; } }
+
+/* kicker 胶囊。稿子 index-v12.html:283-296。globals 里 .hero-kicker 是「左侧竖条 + 渐隐底」，
+   这里整条改掉（含 ::before/::after 无 —— globals 没给 .hero-kicker 加伪元素）。 */
+html[data-ui="v12"] .ui-v12 .home-page .hero-kicker {
+  display: inline-flex; align-items: center; gap: 9px;
+  margin-bottom: 0;
+  padding: 7px 15px 7px 12px;
+  border: 1px solid var(--line); border-left: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-family: var(--f-en); font-size: 11px; font-weight: 600; letter-spacing: .16em;
+  text-transform: uppercase;
+  text-shadow: none;
+  box-shadow: none;
+  backdrop-filter: blur(8px);
+  animation: in-down .6s .05s cubic-bezier(.2, .72, .25, 1) both;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .ui-v12 .home-page .hero-kicker {
+    border-color: color-mix(in srgb, var(--border-strong) 55%, var(--line));
+    box-shadow: 0 0 0 4px var(--primary-softer), 0 0 26px var(--glow-soft);
+  }
+}
+/* kicker 里的呼吸圆点。稿子 index-v12.html:292-296。 */
+html[data-ui="v12"] .ui-v12 .home-page .hero-kicker .kdot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--primary); box-shadow: 0 0 10px var(--primary);
+  animation: kdot-pulse 2s ease-in-out infinite;
+}
+@keyframes kdot-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.8); } }
+
+@keyframes in-down { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes in-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+/* 主标题。稿子 index-v12.html:311-330。
+   ⚠️ 稿子把标题拆成 <span class="c c1/c2/c3">逐字弹入 —— 线上标题来自 i18n
+      （zh「理 一 把」/ en「LI  YI  BA」，都自带空格），拆字会破坏断行，
+      所以不搬 .c 那套，只保留渐变填充 + 整体倾斜 + 流光。
+   ⚠️ -webkit-text-fill-color:transparent 必须关在 @supports 里：
+      不支持 background-clip:text 时它会让**标题整个消失**（不是退化成纯色）。
+      这与 §1 的 color-mix 是同一类「不能靠双行声明回退」的坑。 */
+html[data-ui="v12"] .ui-v12 .home-page .home-title {
+  margin: 22px 0 0;
+  /* ⚠️⚠️ 这一行不能删。globals.css:823 的 `.home-hero h1` 带着 font-style:italic，
+     而它的特异性 (0,1,1) 追不到这里、只能靠本块盖掉 —— 漏掉就是「理一把」缺字的根因：
+       合成斜体（CJK 字体没有真斜体，浏览器按 skew 合成）会**只斜字形、不移动元素盒**，
+       而 background-clip:text 的裁剪区正是元素盒 → 最右字形（「把」）的悬挑
+       落在盒外，没有背景可裁 → 那几笔直接透明消失。
+     实测（tests/_probe-title4.mjs）：italic 时裁剪路径比普通路径少 1240 墨迹像素，
+       丢失集中在最右 48px@3x；改成 normal 后差异降到 0.14%（噪声）。
+     稿子 index-v12.html:311-322 就是显式写 font-style:normal，斜度全部交给
+       transform:skewX(-14deg) —— 那样填充与字形一起斜，不存在裁剪失配。 */
+  font-style: normal;
+  font-size: clamp(44px, 9vw, 104px);
+  font-weight: 900;
+  letter-spacing: .04em;
+  line-height: 1.06;
+  transform: skewX(-14deg);
+  color: var(--primary-strong);
+  text-shadow: none;
+}
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  html[data-ui="v12"] .ui-v12 .home-page .home-title {
+    background: var(--t-fill);
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    filter: var(--t-glow);
+    animation: title-sheen 7s ease-in-out infinite alternate;
+  }
+}
+@keyframes title-sheen { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+/* 副标题：稿子 .subtitle（index-v12.html:331-338）。
+   ⚠️ 线上 .hero-subtitle 承载的是「基于PRTS数据与弗一把开源GitHub项目」这种长句，
+      直接套稿子的 .46em 字距会拉成一整行占满宽度。字距折半，其余照搬。 */
+html[data-ui="v12"] .ui-v12 .home-page .hero-subtitle {
+  margin-top: 20px; margin-bottom: 0;
+  font-size: clamp(13px, 1.5vw, 16px); font-weight: 500;
+  letter-spacing: .18em;
+  color: var(--text-2);
+  animation: in-up .6s .34s cubic-bezier(.2, .72, .25, 1) both;
+}
+/* hero 里那段说明（globals 用 .muted）—— 对齐稿子 .hero-desc 的排版。 */
+html[data-ui="v12"] .ui-v12 .home-page .home-hero .muted {
+  margin-top: 18px;
+  max-width: 62ch;
+  font-size: clamp(12px, 1.4vw, 13.5px); letter-spacing: .02em;
+  color: var(--text-2); line-height: 1.8;
+  animation: in-up .6s .5s cubic-bezier(.2, .72, .25, 1) both;
+}

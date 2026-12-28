@@ -1,0 +1,180 @@
+/* ============================================
+   10. 确认弹窗 / 模态
+   ============================================
+   强度用顶边色条区分：可逆 → 警告色，不可逆 → 危险色。
+   差别是「后果有多严重」，不是「长什么样」，所以共用一套骨架。 */
+.dlg { position: relative; overflow: hidden; padding: 18px; border: 1px solid var(--line);
+  border-radius: var(--r-lg); background: var(--panel-1);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--sh-pop); }
+.dlg::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, var(--warn), transparent 85%); }
+.dlg.dan::before { background: linear-gradient(90deg, var(--danger), transparent 85%); }
+.dlg.mc::before  { background: linear-gradient(90deg, var(--mc), transparent 85%); }
+.dlg .tagx { position: absolute; top: 14px; right: 16px; font-family: var(--f-en); font-size: 9.5px;
+  font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
+.dlg .dt { display: flex; align-items: center; gap: 9px; font-size: 13.5px; font-weight: 700; }
+.dlg .di { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; flex: 0 0 auto;
+  font-family: var(--f-en); font-size: 12px; font-weight: 800;
+  color: var(--warn); background: var(--warn-soft); border: 1px solid var(--warn-line); }
+.dlg.dan .di { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
+.dlg.mc .di  { color: var(--mc); background: var(--mc-tint); border-color: var(--mc-soft); }
+.dlg .db { margin: 12px 0 15px; font-size: 12.5px; color: var(--text-2); line-height: 1.78; }
+.dlg .db b { color: var(--text); }
+.dlg .db code { font-family: var(--f-mono); font-size: 11.5px; color: var(--text);
+  padding: 1px 6px; border-radius: 4px; background: var(--panel-3); }
+.dlg .df { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* ⚠️ 弹窗必须容得下超出视口的表单，且只有正文滚动。
+   导入干员的两阶段表单有十几个字段，笔记本（~768px 高）上会被下边缘直接切掉，
+   而且没有滚动条 → 用户够不到「确认导入」按钮。这条不能删。 */
+.dlg { display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+.dlg .dt, .dlg .df { flex: 0 0 auto; }
+.dlg .db { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+/* 确认弹窗的模态遮罩（线上原来是 rgba(0,0,0,.6) 的裸遮罩） */
+.modal-mask { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center;
+  justify-content: center; padding: 20px; background: rgba(0, 0, 0, .55); }
+.modal-mask .dlg { width: 100%; max-width: 460px; margin: 0; }
+
+/* ============================================
+   11. 一次性令牌
+   ============================================ */
+.once { border-color: var(--warn); background: var(--warn-soft); }
+.once .card-hd h2 { color: var(--warn); }
+.once-tok { display: flex; align-items: center; gap: 10px; margin: 12px 0 10px; }
+.once-tok code { flex: 1; min-width: 0; padding: 11px 14px; font-family: var(--f-mono); font-size: 12.5px;
+  color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+  border-radius: var(--r-sm); overflow-wrap: anywhere; }
+.once-hint { font-size: 11.5px; color: var(--text-2); line-height: 1.75; }
+.once-hint b { color: var(--warn); }
+
+/* ============================================
+   12. 权限页 / 校验中
+   ============================================ */
+.gate-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.gate { padding: 44px 28px; text-align: center; border: 1px solid var(--line);
+  border-radius: var(--r-lg); background: var(--panel-1); box-shadow: var(--sh-card); }
+.gate .gic { width: 60px; height: 60px; margin: 0 auto 20px; display: grid; place-items: center;
+  border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2);
+  font-family: var(--f-en); font-size: 23px; color: var(--text-3); }
+.gate h2 { font-size: 19px; font-weight: 800; }
+.gate p { margin-top: 10px; font-size: 13px; color: var(--text-3); line-height: 1.8; }
+.spin { width: 34px; height: 34px; margin: 0 auto 20px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--mc); animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+
+/* ============================================
+   13. 管理端骨架 —— rail + panes
+   ============================================
+   ⚠️ 设计稿用 `#atN:checked ~ .rail label[for=atN]` 的纯 CSS 机制切 tab。
+      线上是 React，翻译成状态类 .on —— 保留同一套视觉，去掉那条
+      「输入框必须排在 rail 之前」的 DOM 顺序约束。 */
+.console { display: grid; grid-template-columns: 216px minmax(0, 1fr); gap: 20px; align-items: start; }
+
+/* 左：tab 导轨。sticky —— 8 个 tab 的表格都很长，滚到一半还能切 */
+.rail { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 2px;
+  padding: 9px; border: 1px solid var(--line); border-radius: var(--r-lg);
+  background: var(--glass-1); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.rail-hd { padding: 8px 10px 10px; font-family: var(--f-en); font-size: 10px; font-weight: 700;
+  letter-spacing: .2em; text-transform: uppercase; color: var(--text-3); }
+.rail button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 9px 11px;
+  border: none; background: transparent; text-align: left; font-family: var(--f-cn);
+  border-radius: var(--r-sm); font-size: 13px; color: var(--text-2);
+  cursor: pointer; transition: color .18s, background-color .18s; }
+.rail button:hover { color: var(--text); background: var(--primary-softer); }
+/* 当前位置指示条：只编码「选中的是哪个」。tab 之间没有先后关系，
+   所以这里不编号 —— 编号会假造一个并不存在的顺序。 */
+.rail button::before { content: ''; width: 3px; height: 13px; border-radius: 2px; background: transparent;
+  transition: background-color .18s, box-shadow .18s; }
+.rail button.on { color: var(--mc); background: var(--mc-tint); }
+.rail button.on::before { background: var(--mc); box-shadow: 0 0 10px var(--mc-soft); }
+.rail button:disabled { opacity: .45; cursor: not-allowed; }
+.rail .rc { margin-left: auto; font-family: var(--f-mono); font-size: 10.5px; color: var(--text-3); }
+
+.panes { min-width: 0; }
+.view { display: none; }
+.view.on { display: block; }
+
+/* ============================================
+   14. 两阶段导入预览
+   ============================================
+   「预览请求 → 展示 added/updated/skipped → confirm:true 二次请求」
+   是数据安全不变量，视觉上必须让两步可辨。 */
+.stage { display: grid; grid-template-columns: auto 1fr; gap: 10px 13px; align-items: center; }
+.sn2 { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%;
+  font-family: var(--f-en); font-size: 10.5px; font-weight: 700;
+  color: var(--text-3); background: var(--panel-2); border: 1px solid var(--line); }
+.sn2.on { color: var(--primary-ink); background: var(--mc); border-color: transparent; }
+.sn2.done { color: var(--ok); border-color: var(--ok-line); background: var(--ok-soft); }
+.stage .stx { font-size: 12.5px; color: var(--text-2); }
+.stage .stx b { color: var(--text); font-weight: 700; }
+.tally { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.tally span { padding: 7px 12px; border-radius: var(--r-sm); font-size: 12px; font-weight: 600;
+  border: 1px solid var(--line); background: var(--panel-3); color: var(--text-2); }
+.tally .t-add  { color: var(--ok);     border-color: var(--ok-line); background: var(--ok-soft); }
+.tally .t-upd  { color: var(--mc);     border-color: var(--mc-soft);         background: var(--mc-tint); }
+.tally .t-skip { color: var(--text-3); }
+
+/* 行内可编辑昵称 */
+.inline-edit { display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  padding: 2px 6px; margin: -2px -6px; border-radius: var(--r-sm); transition: background-color .16s; }
+.inline-edit:hover { background: var(--mc-tint); }
+.inline-edit::after { content: '✎'; font-size: 10px; color: var(--text-3); opacity: 0; transition: opacity .16s; }
+.inline-edit:hover::after { opacity: 1; }
+
+/* ============================================
+   15. 表单标签 / 行内反馈 / 表格状态
+   —— 移植时补的一档。设计稿里这几个概念存在，但没落进词汇表，
+      结果 AdminCharacters 的 8 个 label 和公告页的复选框只能写内联样式。
+   ============================================ */
+.cfg-lb { display: block; margin-bottom: 5px; font-size: 11.5px; font-weight: 600;
+  color: var(--text-2); letter-spacing: .01em; }
+/* 复选框 + 文字：用于「弹窗公告」这类开关 */
+.cfg-ck { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px;
+  color: var(--text-2); cursor: pointer; user-select: none; }
+
+/* 行内反馈条。整句提示不是徽标（.bdg 是 inline-flex 药丸，会挤压长文本），
+   所以单开一类，免得各组件各写一套 color。 */
+.alert { margin-top: 11px; font-size: 12.5px; line-height: 1.7; }
+.alert-ok  { color: var(--ok); }
+.alert-dan { color: var(--danger); }
+
+/* 表格里的截断单元格（审计日志的 detail 可能是一整段长文本） */
+.tbl .ellip { display: block; max-width: 200px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+/* 已封禁/已吊销行的压暗。徽标已带了语义，压暗是第二重信号，两者不互斥。
+   ⚠️ 原为整行 opacity:.5 —— 那会把行里**所有**文字一并乘掉，
+      而 dim 行的用途是「已吊销令牌」（AdminTokens），行内的
+      .mono 列正是令牌前缀 / 时间戳 / IP，是审计日志最需要读的几列，
+      乘完只剩 ~2.0:1。压暗整行 = 优先弄瞎最该看的东西。
+   改成「换底色 + 文字降一档」：视觉上仍是明显的非活跃行，
+   文字走 --text-3 仍有 4.6:1。（:hover 的 --mc-tint 在本规则之后，
+   特异性同为 (0,2,2) 靠后置胜出，悬停反馈保留。） */
+.tbl tbody tr.dim { background: var(--panel-3); }
+.tbl tbody tr.dim td { color: var(--text-3); }
+
+/* 卡片「编辑中」高亮 —— 编辑表单与列表项并存时，标出正在编辑哪一条 */
+.card.on { border-color: var(--mc); box-shadow: 0 0 0 3px var(--mc-tint); }
+
+/* label 用作按钮时（导入干员的文件选择器）没有原生 cursor，补上 */
+.btn-p, .btn-o, .btn-dan, .btn-sm { cursor: pointer; }
+.btn-p:disabled, .btn-o:disabled, .btn-dan:disabled, .btn-sm:disabled { cursor: not-allowed; }
+
+/* ============================================
+   16. 响应式
+   ============================================ */
+/* 管理端指标卡在 1080px 就收成 2 列（而非共享的 820px）—— rail 占掉 216px，
+   留给内容的宽度比同等视口的公开页少得多。
+   ⚠️ 加上 min-width:821px 下界：否则这条会一直压到 520px 以下，
+      把共享的「窄屏单列」规则反超（同特异性、后置胜出）。 */
+@media (max-width: 1080px) and (min-width: 821px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .console { grid-template-columns: 1fr; }
+  .rail { position: static; flex-direction: row; overflow-x: auto; gap: 4px; }
+  .rail-hd, .rail button::before, .rail .rc { display: none; }
+  .rail button { width: auto; white-space: nowrap; }
+}
+/* 单列断点放最后，压过上面所有两列规则 */
+@media (max-width: 520px) { .stats, .stats-3, .stats-2 { grid-template-columns: 1fr; } }

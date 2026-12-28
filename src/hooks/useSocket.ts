@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback, useEffect } from 'react';
+import { useRef, useState, useCallback, useEffect, useLayoutEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getToken, getPlayerKey } from '@/lib/auth';
 
@@ -22,7 +22,7 @@ interface UseSocketOptions {
 
 /**
  * Socket.IO 连接管理 hook。
- * 多人和派对模式共用：统一处理认证、错误、重连、set_cookie。
+ * 派对房间的统一处理认证、错误、重连、set_cookie。
  *
  * isConnected 是 state（非 ref），变化时触发组件重渲染。
  * 这是按钮能响应连接状态的关键 — useRef 不会触发重渲染。
@@ -30,7 +30,8 @@ interface UseSocketOptions {
 export function useSocket(options: UseSocketOptions = {}) {
   // 用 ref 保持 options 最新，避免 connect 因内联回调重建
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => { optionsRef.current = options; }, [options]);
+  const [socket, setSocket] = useState<Socket | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const connectTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -130,6 +131,7 @@ export function useSocket(options: UseSocketOptions = {}) {
     // 连接成功时清除超时定时器 + 标记已连接（触发组件重渲染）
     s.on('connect', () => {
       clearConnectTimer();
+      setSocket(s);
       setIsConnected(true);
     });
 
@@ -164,6 +166,7 @@ export function useSocket(options: UseSocketOptions = {}) {
       socketRef.current = null;
     }
     setIsConnected(false);
+    setSocket(null);
   }, [clearConnectTimer]);
 
   // 组件卸载时清理
@@ -172,7 +175,7 @@ export function useSocket(options: UseSocketOptions = {}) {
   }, [disconnect]);
 
   return {
-    socketRef,
+    socketRef, socket,
     isConnected,
     connect,
     disconnect,

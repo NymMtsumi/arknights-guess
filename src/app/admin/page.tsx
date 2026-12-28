@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { fetchMe, AuthError } from '@/lib/auth';
@@ -38,14 +39,12 @@ export default function AdminPage() {
   const [adminName, setAdminName] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    checkAdmin();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const checkAdmin = async () => {
+  const checkAdmin = useCallback(async (signal: AbortSignal) => {
+    setError('');
     setLoading(true);
     try {
-      const data = await fetchMe();
+      const data = await fetchMe(signal);
+      if (signal.aborted) return;
       if (data.role === 'admin') {
         setIsAdmin(true);
         setAdminName(data.nickname || data.username);
@@ -53,15 +52,17 @@ export default function AdminPage() {
         setError(t('admin.noPermission'));
       }
     } catch (err) {
+      if (signal.aborted) return;
       if (err instanceof AuthError) {
         setError(t('admin.pleaseLogin'));
       } else {
         setError(errorMessage(err) || t('admin.verifyFailed'));
       }
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  };
+  }, [t]);
+  useRefresh(checkAdmin);
 
   // Re-verify admin status on every tab switch; redirect home on failure
   // useRef guard prevents concurrent verifications on rapid tab switching.

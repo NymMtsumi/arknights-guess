@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { Fragment, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { ScrollSlider } from '@/components/ScrollSlider';
 import { useI18n } from '@/lib/i18n';
 import type { StatsData } from '@/lib/stats';
-import type { HistoryRecord, GameRecord, MultiGameRecord } from '@/lib/stats';
+import type { HistoryRecord, MultiGameRecord } from '@/lib/stats';
 import { loadStats, loadHistory, fetchHistoryFromServer, mergeHistories } from '@/lib/stats';
 import { getUser, apiCall } from '@/lib/auth';
 import type { MeResponse, ServerStats } from '@/lib/auth';
@@ -23,8 +24,7 @@ function toStatsData(s: ServerStats): StatsData {
 }
 
 function isMultiRecord(r: HistoryRecord): r is MultiGameRecord {
-  // `mode` 只存在于 MultiGameRecord；用 `in` 收窄（而不是 `(r as any).mode`）
-  return 'mode' in r && (r.mode === 'multi' || r.mode === 'custom');
+  return r.mode === 'multi' || r.mode === 'custom';
 }
 
 export default function StatsPage() {
@@ -40,76 +40,35 @@ export default function StatsPage() {
   // 本地那份统计只涵盖经典模式，拿它拆模式是没有意义的。
   const [byMode, setByMode] = useState<ServerStats['byMode'] | null>(null);
 
-  const loadFromLocal = () => {
+  const load = useCallback(async (signal: AbortSignal) => {
+    const localHistory = loadHistory();
+    setHistory(localHistory);
     setStats(loadStats());
-    setHistory(loadHistory());
     setServerSynced(false);
     setByMode(null);
-  };
-
-  const fetchFromServer = useCallback(async () => {
-    if (!getUser()) return;
+    setMounted(true);
+    setExpanded(new Set());
+    if (!getUser()) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
-    // 先从本地加载一份作为基础数据
-    const localHistory = loadHistory();
-    const localStats = loadStats();
     try {
-      const data = await apiCall<MeResponse>('/api/me');
-      // 登录用户一律以服务端为准，本地那份只在服务端不可用时兜底（见下方 catch）。
-      // 原先这里是 Math.max(本地, 服务端)：两个量根本不可比 ——
-      // 本地只统计经典（saveGameStats 的唯一调用点 game/page.tsx 永远传默认 mode='single'），
-      // 服务端是经典+多人+每日且不含自定义。取大值是在比大小，不是合并；
-      // 本地若因含自定义场次而反超，总场次就会被抬高到与排行榜更对不上。
+      const data = await apiCall<MeResponse>('/api/me', { signal });
+      if (signal.aborted) return;
       setStats(toStatsData(data.stats));
       setByMode(data.stats?.byMode ?? null);
       setServerSynced(true);
-      // 拉取服务端历史记录并合并
-      const serverHistory = await fetchHistoryFromServer(80);
-      if (serverHistory.length > 0) {
-        const merged = mergeHistories(localHistory, serverHistory);
-        setHistory(merged);
-        // 写回本地保持同步
-        if (merged.length > 0) {
-          try { localStorage.setItem('arknights-guess-history', JSON.stringify(merged)); } catch {}
-        }
-      } else {
-        // 服务端无历史时，保持本地数据不变
-        // setHistory 只在首次 mounted 时调用 loadHistory，这里不覆盖
-        if (localHistory.length > 0) {
-          setHistory(localHistory);
-        }
-      }
+      // 服务端历史仅用于展示，避免把缓存的账号记录当成新的游客记录上传。
+      const remote = await fetchHistoryFromServer(80, signal);
+      if (remote.length && !signal.aborted) setHistory(mergeHistories(localHistory, remote));
     } catch {
-      // 服务端不可用 → 退回本地那份（只含经典模式，所以不展示口径明细）
-      setStats(localStats);
-      setByMode(null);
-      setServerSynced(false);
-      // 不覆盖 history —— 保持上次加载的数据
+      // 断网保留本地统计。
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, []);
-
-  useEffect(() => {
-    const localHistory = loadHistory();
-    setHistory(localHistory);
-    setMounted(true);
-    if (getUser()) {
-      fetchFromServer();
-    } else {
-      loadFromLocal();
-    }
-  }, [fetchFromServer]);
-
-  const refresh = () => {
-    const freshHistory = loadHistory();
-    setHistory(freshHistory);
-    if (getUser()) {
-      fetchFromServer();
-    } else {
-      loadFromLocal();
-    }
-  };
+  const refresh = useRefresh(load);
 
   const toggleExpand = (idx: number) => {
     setExpanded(prev => {
@@ -239,9 +198,8 @@ export default function StatsPage() {
                       const multi = isMultiRecord(rec);
                       const isCustom = multi && rec.mode === 'custom';
                       return (
-                        <>
+                        <Fragment key={rec.timestamp + '-' + i}>
                           <tr
-                            key={rec.timestamp + '-' + i}
                             onClick={() => multi && toggleExpand(i)}
                             style={{ cursor: multi ? 'pointer' : 'default' }}
                           >
@@ -250,12 +208,12 @@ export default function StatsPage() {
                               {multi ? (
                                 <span>{rec.opponentName} <span className="mono">(BO{rec.bestOf})</span></span>
                               ) : (
-                                (rec as GameRecord).targetName
+                                rec.targetName
                               )}
                             </td>
                             <td>
                               <span className={multi && !isCustom ? 'bdg bdg-mc' : 'bdg bdg-no'}>
-                                {isCustom ? t('stats.diffCustom') : multi ? t('stats.diffMulti') : t((rec as GameRecord).difficulty === 'easy' ? 'stats.diffEasy' : (rec as GameRecord).difficulty === 'medium' ? 'stats.diffMedium' : 'stats.diffHard')}
+                                {isCustom ? t('stats.diffCustom') : multi ? t('stats.diffMulti') : rec.mode === 'daily' ? t('leaderboard.modeDaily') : t(rec.difficulty === 'easy' ? 'stats.diffEasy' : rec.difficulty === 'medium' ? 'stats.diffMedium' : 'stats.diffHard')}
                               </span>
                             </td>
                             <td>
@@ -270,7 +228,7 @@ export default function StatsPage() {
                                   {expanded.has(i) ? ' ▲' : ' ▼'}
                                 </span>
                               ) : (
-                                t('stats.table.guessesCount', { count: (rec as GameRecord).guessCount })
+                                t('stats.table.guessesCount', { count: rec.guessCount })
                               )}
                             </td>
                             <td className="num mono">
@@ -303,7 +261,7 @@ export default function StatsPage() {
                               </td>
                             </tr>
                           )}
-                        </>
+                        </Fragment>
                       );
                     })}
                   </tbody>

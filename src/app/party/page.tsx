@@ -1,7 +1,8 @@
 'use client';
 
 // 派对模式主页面 — 使用共享 hooks + 提取后的 handler 模块
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useQueryValue } from '@/hooks/useBrowserValue';
 import { Header } from '@/components/Header';
 import { PartyLobby } from '@/components/party/Lobby';
 import { PartyWaitingRoom } from '@/components/party/WaitingRoom';
@@ -23,21 +24,15 @@ import charactersData from '@/data/characters.json';
 const allChars = charactersData as Character[];
 
 export default function PartyPage() {
-  return <PartyPageContent />;
-}
-
-function PartyPageContent() {
   const { t } = useI18n();
-  // 静态导出（output: "export"）下 useSearchParams 首次渲染为空、不可靠，
-  // 改为与 verify/reset-password/leaderboard 页一致：直接读 window.location.search。
-  const [roomParam, setRoomParam] = useState('');
+  const roomParam = useQueryValue('room') ?? '';
   const [showRules, setShowRules] = useState(false);
   // 邀请链接自动进房：仅触发一次，防止重复 emit（房间不存在则停留在 lobby 显示错误）
   const autoJoinRef = useRef(false);
   // 语言切换后 t 会重建，但 handler 仅在连接时注册一次（闭包捕获首个 t）。
   // 用 ref 保持引用稳定、始终读取最新语言，避免切换语言后 toast 仍是旧语言。
   const tRef = useRef(t);
-  tRef.current = t;
+  useLayoutEffect(() => { tRef.current = t; }, [t]);
 
   // 共享 hooks
   const { playerName, savePlayerName } = usePlayerName();
@@ -78,7 +73,7 @@ function PartyPageContent() {
   };
 
   // Socket
-  const { socketRef, isConnected, connect, disconnect } = useSocket({
+  const { socket, socketRef, isConnected, connect } = useSocket({
     onError: (msg) => {
       usePartyStore.setState({ connecting: '', error: t('party.serverError', { msg }) });
     },
@@ -104,24 +99,15 @@ function PartyPageContent() {
   });
 
   // ── 生命周期 ──
-  useEffect(() => {
-    return () => { disconnect(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    if (errorTimerRef.current) clearTimeout(errorTimerRef.current);
   }, []);
 
   useEffect(() => {
     if (playerName) usePartyStore.setState({ playerName });
   }, [playerName]);
 
-  useEffect(() => {
-    connect();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setRoomParam(params.get('room') || '');
-  }, []);
+  useEffect(() => { connect(); }, [connect]);
 
   useEffect(() => {
     if (roomParam && roomParam.trim()) setStage('lobby');
@@ -132,7 +118,6 @@ function PartyPageContent() {
   useEffect(() => {
     const code = roomParam && roomParam.trim();
     if (!code || autoJoinRef.current) return;
-    const socket = socketRef.current;
     if (!socket || !isConnected) return;
     // 已手动进入过房间（等待室/游戏中）则不再自动加入
     const stage = usePartyStore.getState().stage;
@@ -144,7 +129,7 @@ function PartyPageContent() {
       // 失败时只清除 connecting；具体错误文案由 party:error 事件负责（onPartyError → toast）
       if (res && res.ok === false) usePartyStore.setState({ connecting: '' });
     });
-  }, [roomParam, isConnected, socketRef]);
+  }, [roomParam, isConnected, socket]);
 
   // ── 渲染 ──
   return (
@@ -198,7 +183,7 @@ function PartyPageContent() {
         {stage === 'lobby' && <PartyLobby onBack={() => setStage('menu')} socketRef={socketRef} isConnected={isConnected} initialCode={roomParam} />}
 
         {/* Waiting Room */}
-        {stage === 'waiting' && socketRef.current && <PartyWaitingRoom socket={socketRef.current} isConnected={isConnected} />}
+        {stage === 'waiting' && socket && <PartyWaitingRoom socket={socket} isConnected={isConnected} />}
 
         {/* Countdown */}
         {stage === 'countdown' && (
@@ -209,7 +194,7 @@ function PartyPageContent() {
         )}
 
         {/* Playing */}
-        {stage === 'playing' && socketRef.current && <PartyGame socket={socketRef.current} />}
+        {stage === 'playing' && socket && <PartyGame socket={socket} />}
 
         {/* Round Reveal */}
         {stage === 'reveal' && <PartyRoundReveal />}

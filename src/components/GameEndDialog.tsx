@@ -1,13 +1,16 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { loadHistory } from '@/lib/stats';
+import Image from 'next/image';
+import type { Enemy } from '@/types/enemy';
 import type { Character, GameStatus } from '@/types/character';
 
 interface GameEndDialogProps {
   status: GameStatus;
-  target: Character | null;
+  target: Character | Enemy | null;
+  recorded?: boolean;
   guessCount: number;
   onClose: () => void;
   onNewGame: () => void;
@@ -16,7 +19,7 @@ interface GameEndDialogProps {
 /** 从历史记录计算当前连胜/连败数（最近连续同结果数） */
 function computeStreak(): { type: 'win' | 'loss' | null; count: number } {
   try {
-    const history = loadHistory();
+    const history = loadHistory().filter(record => record.mode !== 'custom');
     if (!history.length) return { type: null, count: 0 };
     // 按时间戳降序排列（最新在前）
     const sorted = [...history].sort((a, b) => b.timestamp - a.timestamp);
@@ -35,20 +38,18 @@ function computeStreak(): { type: 'win' | 'loss' | null; count: number } {
   }
 }
 
-export function GameEndDialog({ status, target, guessCount, onClose, onNewGame }: GameEndDialogProps) {
-  const { t } = useI18n();
-  const [streak, setStreak] = useState<{ type: 'win' | 'loss' | null; count: number }>({ type: null, count: 0 });
+export function GameEndDialog({ status, target, guessCount, recorded = true, onClose, onNewGame }: GameEndDialogProps) {
+  const { t, locale } = useI18n();
+  const [streak] = useState(() => recorded ? computeStreak() : null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (status === 'won' || status === 'lost') {
-      setStreak(computeStreak());
-    }
-  }, [status]);
 
   if (status !== 'won' && status !== 'lost') return null;
   if (!target) return null;
 
+  const name = locale === 'en' && target.nameEn ? target.nameEn : target.name;
+  const meta = 'rarity' in target
+    ? [locale === 'en' ? target.classEn || target.class : target.class, '★'.repeat(target.rarity), target.faction]
+    : [target.race, target.level, target.motion];
   const won = status === 'won';
 
   // 结算主图。加载失败退回原来的 emoji（稿子 data-fb 的等价物）。
@@ -70,7 +71,7 @@ export function GameEndDialog({ status, target, guessCount, onClose, onNewGame }
           style={{ marginBottom: '16px', flexShrink: 0 }}
         >
           {showArt ? (
-            <img
+            <Image width={108} height={108}
               className="artimg"
               src={artSrc}
               alt=""
@@ -91,13 +92,13 @@ export function GameEndDialog({ status, target, guessCount, onClose, onNewGame }
         <div className="db">
           <p>
             {won
-              ? t('game.wonDesc', { name: target.name, count: guessCount })
-              : t('game.lostDesc', { name: target.name })
+              ? t('game.wonDesc', { name, count: guessCount })
+              : t('game.lostDesc', { name })
             }
           </p>
 
           {/* 连胜/连败提示 */}
-          {streak.count >= 2 && (
+          {streak && streak.count >= 2 && (
             <span className={`bdg streak-badge ${streak.type === 'win' ? 'bdg-warn' : 'bdg-dan'}`}>
               {streak.type === 'win'
                 ? t('game.streakWin', { count: streak.count })
@@ -108,9 +109,7 @@ export function GameEndDialog({ status, target, guessCount, onClose, onNewGame }
 
           {/* 目标角色信息 */}
           <div className="meta-row" style={{ marginTop: '14px' }}>
-            <span className="mchip mc">{target.class}</span>
-            <span className="mchip mc">{'★'.repeat(target.rarity)}</span>
-            <span className="mchip mc">{target.faction}</span>
+            {meta.map((value, index) => value && <span key={index} className="mchip mc">{value}</span>)}
           </div>
         </div>
 

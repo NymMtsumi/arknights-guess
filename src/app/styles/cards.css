@@ -1,0 +1,174 @@
+/* ============================================
+   MenuCard 组件
+   ============================================ */
+.menu-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: clamp(12px, 2vw, 18px);
+  min-height: 160px;
+  padding: clamp(16px, 2.5vw, 24px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  color: var(--text);
+}
+
+html[data-theme="blast"] .menu-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(145deg, rgba(22, 35, 38, 0.98), rgba(15, 27, 30, 0.98));
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.25);
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+  color: #fff;
+}
+
+html:not([data-theme="blast"]) .menu-card {
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+html[data-theme="blast"] .menu-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: var(--menu-color, var(--primary));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--menu-color, var(--primary)) 35%, transparent);
+}
+
+html[data-theme="blast"] .menu-card::after {
+  content: '';
+  position: absolute;
+  inset: -60% auto -60% -65%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--menu-color, var(--primary)) 22%, transparent), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.62s cubic-bezier(0.2, 0.72, 0.25, 1);
+  pointer-events: none;
+}
+
+/* 非 Blast 主题也加上光线扫过 */
+html:not([data-theme="blast"]) .menu-card::after {
+  content: '';
+  position: absolute;
+  inset: -60% auto -60% -65%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-18deg);
+  transition: left 0.62s cubic-bezier(0.2, 0.72, 0.25, 1);
+  pointer-events: none;
+}
+
+/* hover 时光线扫过 */
+html[data-theme="blast"] .menu-card:hover::after,
+html:not([data-theme="blast"]) .menu-card:hover::after  {
+  left: 100%;
+}
+
+html[data-theme="blast"] .menu-card:hover {
+  border-color: color-mix(in srgb, var(--menu-color, var(--primary)) 60%, transparent);
+  background: linear-gradient(145deg, rgba(27, 42, 46, 0.98), rgba(18, 32, 35, 0.98));
+  box-shadow:
+    0 0 25px color-mix(in srgb, var(--menu-color, var(--primary)) 35%, transparent),
+    0 0 55px color-mix(in srgb, var(--menu-color, var(--primary)) 15%, transparent),
+    0 22px 48px rgba(0, 0, 0, 0.34);
+  transform: translateY(-4px);
+}
+
+html:not([data-theme="blast"]) .menu-card:hover {
+  border-color: var(--border-strong);
+  box-shadow:
+    0 0 18px color-mix(in srgb, var(--menu-color, var(--primary)) 22%, transparent),
+    0 0 40px color-mix(in srgb, var(--menu-color, var(--primary)) 8%, transparent),
+    var(--shadow-lg);
+  transform: translateY(-2px);
+}
+
+html[data-theme="blast"] .menu-card:hover .menu-icon {
+  background: color-mix(in srgb, var(--menu-color, var(--primary)) 28%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--menu-color, var(--primary)) 22%, transparent);
+  transform: translateY(-3px) skewX(-4deg) rotate(-2deg);
+}
+
+.menu-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(43px, 6vw, 56px);
+  height: clamp(43px, 6vw, 56px);
+  flex: 0 0 auto;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  border-radius: var(--radius);
+  transition: transform 0.3s ease;
+}
+
+html[data-theme="blast"] .menu-icon {
+  background: color-mix(in srgb, var(--menu-color, var(--primary)) 18%, transparent);
+}
+
+html:not([data-theme="blast"]) .menu-icon {
+  background: var(--primary-soft);
+}
+
+.menu-label {
+  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  line-height: 1.2;
+}
+
+.menu-description {
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+}
+
+html[data-theme="blast"] .menu-description { color: #99a2a5; }
+html:not([data-theme="blast"]) .menu-description { color: var(--text-sec); }
+
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); /* 四个大卡片横向排成一行 */
+  gap: 14px;
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+/* 底部快捷链接栏 — 紧凑按钮行（参考弗一把设计） */
+.bottom-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 0 clamp(28px, 4vw, 48px);
+}
+
+@media (max-width: 640px) {
+  .home-hero { min-height: 275px; }
+  .home-hero h1 { font-size: clamp(3.2rem, 18vw, 4.6rem); }
+  html[data-theme="blast"] .home-hero h1 { text-shadow: 3px 3px 0 rgba(40, 200, 204, 0.2); }
+  .hero-subtitle { font-size: 0.94rem; }
+  .menu-grid { gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .menu-card { min-height: 128px; padding: 16px 13px; }
+  html[data-theme="blast"] .menu-card {
+    clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  }
+  .menu-icon { width: 43px; height: 43px; }
+  .menu-label { font-size: 1.02rem; }
+  .menu-description { font-size: var(--fs-2xs); }
+  .bottom-bar { gap: 8px; }
+}
+
+@media (max-width: 520px) {
+  .home-hero { min-height: 250px; padding-inline: 16px; }
+  .home-hero h1 { font-size: clamp(2.8rem, 17vw, 4rem); }
+  .menu-card { min-height: 96px; padding: 14px 16px; gap: 12px; }
+  .menu-icon { flex: 0 0 auto; }
+  .menu-description { display: block; font-size: var(--fs-xs); }
+}

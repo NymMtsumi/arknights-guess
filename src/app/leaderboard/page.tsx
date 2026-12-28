@@ -1,6 +1,8 @@
 'use client';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
+import { useQueryValue } from '@/hooks/useBrowserValue';
 import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
@@ -79,18 +81,14 @@ export default function LeaderboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [difficulty, setDifficulty] = useState('');
-  const [mode, setMode] = useState('single');
+  const requestedMode = useQueryValue('mode');
+  const [selection, setMode] = useState<string | null>(null);
+  const mode = selection ?? MODES.find(item => item.key === requestedMode)?.key ?? 'single';
 
-  // 支持 URL 参数 ?mode=daily 直接跳转到每日排行榜
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const modeParam = params.get('mode');
-      if (modeParam === 'daily') setMode('daily');
-    }
-  }, []);
-
-  const fetchLeaderboard = useCallback(async (diff: string, m: string, signal?: AbortSignal) => {
+  const fetchLeaderboard = useCallback(async (signal: AbortSignal) => {
+    if (requestedMode === null) return;
+    const diff = difficulty;
+    const m = mode;
     setLoading(true);
     setError(null);
     try {
@@ -100,6 +98,7 @@ export default function LeaderboardPage() {
         const res = await fetch(`${base}/api/daily/leaderboard?limit=${MAX_ROWS}`, { signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        if (signal.aborted) return;
         setDailyEntries((data.leaderboard || []).slice(0, MAX_ROWS));
         setDailyDate(data.date || '');
         setEntries([]);
@@ -109,24 +108,20 @@ export default function LeaderboardPage() {
         const res = await fetch(`${base}/api/leaderboard?${params.toString()}`, { signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        if (signal.aborted) return;
         setEntries((data.leaderboard || []).slice(0, MAX_ROWS));
         setDailyEntries([]);
       }
     } catch (err) {
-      if (errorName(err) === 'AbortError') return; // ignore aborted requests
+      if (signal.aborted || errorName(err) === 'AbortError') return; // ignore aborted requests
       setError(errorMessage(err) || 'Failed to fetch leaderboard');
       setEntries([]);
       setDailyEntries([]);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchLeaderboard(difficulty, mode, controller.signal);
-    return () => controller.abort();
-  }, [difficulty, mode, fetchLeaderboard]);
+  }, [difficulty, mode, requestedMode]);
+  const refresh = useRefresh(fetchLeaderboard);
 
   const handleDifficultyChange = (diff: string) => {
     setDifficulty(diff);
@@ -253,7 +248,7 @@ export default function LeaderboardPage() {
                   {t('leaderboard.loadError')}：{error}
                 </div>
                 <div className="bar-actions" style={{ justifyContent: 'center' }}>
-                  <button className="btn-o" onClick={() => fetchLeaderboard(difficulty, mode)}>
+                  <button className="btn-o" onClick={refresh}>
                     {t('common.retry')}
                   </button>
                 </div>

@@ -1,0 +1,301 @@
+/* ============================================
+   全局基础样式
+   ============================================ */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body, #root {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+html {
+  font-size: clamp(100%, .833333vw, 400%);
+  background: var(--bg);
+}
+
+html[data-theme="blast"] {
+  background-color: #0c1517;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  color: var(--text);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 浅色主题的 body 背景 */
+html:not([data-theme="blast"]) body {
+  background:
+    radial-gradient(circle at 50% -8%, rgba(13, 138, 142, .08), transparent 36rem),
+    radial-gradient(circle at 92% 10%, rgba(40, 200, 204, .05), transparent 20rem),
+    radial-gradient(circle at 6% 70%, rgba(7, 77, 80, .04), transparent 22rem),
+    repeating-linear-gradient(118deg, transparent 0 92px, rgba(32, 17, 24, .014) 92px 93px),
+    var(--bg);
+}
+
+/* Blast 主题的 body 背景 */
+html[data-theme="blast"] body {
+  position: relative;
+  background:
+    radial-gradient(circle at 50% -6%, rgba(40, 200, 204, 0.05), transparent 40rem),
+    radial-gradient(circle at 92% 16%, rgba(10, 74, 77, 0.2), transparent 26rem),
+    radial-gradient(circle at 4% 82%, rgba(5, 46, 48, 0.15), transparent 22rem),
+    radial-gradient(circle at 50% 50%, rgba(40, 200, 204, 0.025), transparent 50rem),
+    repeating-linear-gradient(118deg, transparent 0 92px, rgba(255, 255, 255, 0.012) 92px 93px),
+    var(--bg);
+}
+
+/* Blast 主题的 body::before 浮动光效 */
+html[data-theme="blast"] body::before {
+  position: fixed;
+  inset: -25vmax;
+  z-index: 0;
+  content: '';
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(40, 200, 204, 0.04), transparent 18%),
+    radial-gradient(circle at 72% 22%, rgba(10, 74, 77, 0.05), transparent 16%),
+    radial-gradient(circle at 64% 62%, rgba(240, 160, 64, 0.025), transparent 18%),
+    radial-gradient(circle at 82% 74%, rgba(162, 129, 255, 0.05), transparent 16%);
+  filter: blur(18px);
+  animation: ambient-drift 18s ease-in-out infinite alternate;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button, a {
+  touch-action: manipulation;
+}
+
+::selection {
+  background: rgba(13, 138, 142, 0.45);
+}
+
+html[data-theme="blast"] ::selection {
+  background: rgba(40, 200, 204, 0.25);
+}
+
+/* ============================================
+   页面布局
+   ============================================ */
+.preview-notice {
+  position: relative;
+  z-index: 10;
+  padding: 4px 12px;
+  font-size: .875rem;
+  text-align: center;
+  color: var(--text);
+  background: var(--primary-soft);
+}
+
+/* 预览提示可能换行，按实际高度分配剩余空间。 */
+body:has(> .preview-notice):has(> .page) {
+  display: flex;
+  flex-direction: column;
+  height: var(--visual-viewport-height, 100dvh);
+  min-height: 0;
+}
+body:has(> .preview-notice) > .page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  height: var(--visual-viewport-height, 100dvh);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.page-scroll {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding: clamp(20px, 3vw, 34px) var(--page-inline);
+  padding-bottom: calc(clamp(20px, 3vw, 34px) + env(safe-area-inset-bottom, 0px));
+}
+
+/* Blast 主题页面覆盖 */
+html[data-theme="blast"] .page {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(10, 74, 77, 0.12), transparent 38%),
+    transparent;
+}
+
+html[data-theme="blast"] .page-scroll {
+  background:
+    linear-gradient(90deg, rgba(40, 200, 204, 0.025) 1px, transparent 1px) 0 0 / 72px 72px,
+    linear-gradient(rgba(40, 200, 204, 0.018) 1px, transparent 1px) 0 0 / 72px 72px;
+}
+
+/* ============================================
+   滚动条样式
+   ============================================ */
+* {
+  scrollbar-color: rgba(40, 200, 204, 0.42) rgba(255, 255, 255, 0.04);
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html:not([data-theme="blast"]) *::-webkit-scrollbar-track {
+  background: rgba(32, 17, 24, 0.04);
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(40, 200, 204, 0.38);
+  border-radius: 0;
+}
+
+html:not([data-theme="blast"]) *::-webkit-scrollbar-thumb {
+  background: rgba(13, 138, 142, 0.38);
+}
+
+/* ============================================
+   平滑滚动
+   ============================================ */
+html {
+  scroll-behavior: smooth;
+}
+
+/* ============================================
+   自定义滚动滑块 (ScrollSlider)
+   ============================================ */
+
+/* 滑块轨道 */
+.scroll-slider-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  cursor: pointer;
+  overflow: visible;
+  touch-action: none;
+}
+
+html:not([data-theme="blast"]) .scroll-slider-track {
+  background: rgba(32, 17, 24, 0.08);
+}
+
+/* 滑块手柄 */
+.scroll-slider-thumb {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 30px;
+  height: 100%;
+  background: rgba(40, 200, 204, 0.42);
+  border-radius: 4px;
+  cursor: grab;
+  transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html:not([data-theme="blast"]) .scroll-slider-thumb {
+  background: rgba(13, 138, 142, 0.45);
+}
+
+/* hover: 加深颜色 + 轻微放大 */
+@media (hover: hover) and (pointer: fine) {
+  .scroll-slider-thumb:hover {
+    background: rgba(40, 200, 204, 0.65);
+    transform: translateY(-50%) scaleY(1.4);
+    box-shadow: 0 0 10px rgba(40, 200, 204, 0.25);
+  }
+
+  html:not([data-theme="blast"]) .scroll-slider-thumb:hover {
+    background: rgba(13, 138, 142, 0.7);
+    box-shadow: 0 0 10px rgba(13, 138, 142, 0.2);
+  }
+}
+
+/* active / 拖拽中: 更亮 + 略微更大 */
+.scroll-slider-thumb:active {
+  background: rgba(40, 200, 204, 0.78);
+  transform: translateY(-50%) scaleY(1.5);
+  box-shadow: 0 0 16px rgba(40, 200, 204, 0.35);
+  cursor: grabbing;
+}
+
+html:not([data-theme="blast"]) .scroll-slider-thumb:active {
+  background: rgba(13, 138, 142, 0.85);
+  box-shadow: 0 0 14px rgba(13, 138, 142, 0.28);
+}
+
+/* 轨道 hover 微调 */
+@media (hover: hover) and (pointer: fine) {
+  .scroll-slider-track:hover .scroll-slider-thumb:not(:active) {
+    background: rgba(40, 200, 204, 0.5);
+  }
+  html:not([data-theme="blast"]) .scroll-slider-track:hover .scroll-slider-thumb:not(:active) {
+    background: rgba(13, 138, 142, 0.55);
+  }
+}
+
+/* 手机端适配: 轨道和滑块稍高便于触控 */
+@media (pointer: coarse) {
+  .scroll-slider-track {
+    height: 10px;
+    margin-top: 12px;
+    border-radius: 5px;
+  }
+
+  .scroll-slider-thumb {
+    min-width: 36px;
+    border-radius: 5px;
+    background: rgba(40, 200, 204, 0.48);
+  }
+
+  html:not([data-theme="blast"]) .scroll-slider-thumb {
+    background: rgba(13, 138, 142, 0.5);
+  }
+
+  /* 触屏不显示 hover，但 active 要进一步扩大 */
+  .scroll-slider-thumb:active {
+    background: rgba(40, 200, 204, 0.8);
+    transform: translateY(-50%) scaleY(1.6);
+    box-shadow: 0 0 18px rgba(40, 200, 204, 0.4);
+  }
+
+  html:not([data-theme="blast"]) .scroll-slider-thumb:active {
+    background: rgba(13, 138, 142, 0.88);
+    box-shadow: 0 0 16px rgba(13, 138, 142, 0.3);
+  }
+}
+
+/* 隐藏使用自定义滑块的容器的原生水平滚动条 */
+.scroll-slider-container {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scroll-slider-container::-webkit-scrollbar {
+  height: 0;
+  width: 0;
+}

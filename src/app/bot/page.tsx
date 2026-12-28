@@ -1,15 +1,10 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
 import { Header } from '@/components/Header';
 import { GameSearch } from '@/components/GameSearch';
-import { GuessTable } from '@/components/GuessTable';
-import { ScrollSlider } from '@/components/ScrollSlider';
-import { ModeArt } from '@/components/ModeArt';
 import { useI18n } from '@/lib/i18n';
 import { isWin, makeGuess, pickTarget } from '@/lib/game-engine';
-import { drawArtIndex } from '@/lib/round-art';
 import { saveBotStats, type GuessLogEntry } from '@/lib/stats';
 import {
   BOT_FIRST_DELAY_MS, BOT_FIRST_MOVE_ON_PLAYER_GUESS, BOT_MAX_GUESSES, BOT_POOL_DIFFICULTY,
@@ -18,99 +13,15 @@ import {
   botDelayMs, botLearn, botPick, createBrain, pickBotIdentity, warmUp,
   type BotBrain, type BotTier,
 } from '@/lib/bot-engine';
-import { ATTR_LABEL_KEYS, PARTY_ATTR_KEYS as ATTR_KEYS } from '@/lib/party-constants';
-import type { Character, GuessComparisons, GuessResult } from '@/types/character';
+import { BotMenu } from '@/components/bot/BotMenu';
+import { BotRoundResult, BotMatchResult, type RoundWin } from '@/components/bot/Results';
+import { Boards } from '@/components/multiplayer/Boards';
+import { ALL_ATTR_KEYS } from '@/lib/party-constants';
+import type { Character, GuessResult } from '@/types/character';
 import charactersData from '@/data/characters.json';
-
-/**
- * 人机对战 —— 把一个真人对局压进一个浏览器里。
- *
- * ## 这是什么（以及为什么它不走服务端）
- *
- * 标准多人模式是 1v1 同场竞速、BO5、每局每人 8 次猜测，单局时长由房主在预设里选
- * （默认 120 秒 —— `shared/game-rules.js` 的 `ROUND_TIME`；90 秒只是 `ROUND_TIME_PRESETS`
- * 六档里的一档），谜底只存在于服务端
- * （`room.target`）。本站活跃用户少，多人房常年空置，所以这个页面把**对手换成一个
- * 纯本地的人机**：谜底改由浏览器选，人机由 `@/lib/bot-engine` 驱动。
- *
- * 🔴 三件事**必须**与标准多人房保持一致，否则玩家在两种模式间迁移时会学到错的规则：
- *    ① 赛制 —— BO5 / 先到 3 局 / **玩家每局 8 次** / 单局 90 秒。
- *       ⚠️ 这里说的「一致」是**规则形态**一致，不是两边共用同一个常量：玩家的 8 次是
- *       `BOT_MAX_GUESSES`（锁死不可配，因为它是自定标的锚点），与 `PARTY_MAX_GUESSES`
- *       只是**数值相同**；90 秒也不是多人的**默认**时长，只是房主可选的一档（本页固定取这一档）。
- *       🔴 2026-10-17 起 **人机的出手次数与玩家解耦**：每档有自己的 `BOT_TIER_MAX_GUESSES`
- *       （低/中各 6 次、高档 8 次）—— 这是难度旋钮，不是规则变更：玩家始终是 8 次。
- *    ② 棋盘 —— 标准八列（**删掉了星级列**，左右两块棋盘都是）。改这里同时会改到人机：
- *       它「注意到」的列必须与玩家看得见的列一致，所以 `TIER_ATTRS` 里也没有 rarity；
- *    ③ 同时落子 —— 双方各自计时、互不阻塞，不是回合制。
- *
- * ## 🔴 `data-mode="multi"` 是**故意的**，不是笔误
- *
- * `v12-components.css:1396` 的 `--mc` 强调色与响应式布局规则只认 multi / party 两个值。
- * 写 `data-mode="bot"` 会**退化成单人青绿且丢掉那几条布局规则** —— 而人机对战本质就是
- * 多人赛制的 1v1，视觉上应当与多人页同族。挂 multi 拿满那套样式，零 CSS 改动。
- * （这不是「自行推导形态」：AI 是多人模式的**对手替身**，不是第六种玩法。）
- *
- * ## 人机拿不到答案
- *
- * 谜底确实在本页内存里（`roundRef.current.target`），但人机拿不到它 —— `botPick(brain)`
- * 的入参里根本没有 target，`botLearn` 只吃一行**与玩家棋盘逐字相同的反馈**。
- * 这条不变量的结构保证与哨兵见 `src/lib/bot-engine.ts` 文件头。
- *
- * ## 一局什么时候结束（这条直接决定人机的准确率）
- *
- * 四条出口，任何一条命中即结算：
- *   · 人机猜中 → 人机赢本局
- *   · 玩家猜中 → 玩家赢本局
- *   · **玩家用满 8 次仍未猜中 → 平局**（人机的窗口到此为止，见下）
- *   · 单局 90 秒耗尽 → 平局
- *   · 人机用满**本档**的出手次数（`BOT_TIER_MAX_GUESSES`）仍未猜中 → 它再也赢不了，
- *     状态行提示「对方已用完 N 次猜测」，但本局**不结束**：玩家仍可继续猜并取胜。
- *
- * 第三条是**人机定标的口径来源**：`tests/bot-engine-test.mjs` 量的是「人机在本档出手次数
- * 之内猜中」，而在真实对局里，人机的可用次数还受**玩家的猜测节奏 × 人机的落子间隔**挤压。
- * 玩家猜得快 → 人机的窗口被压缩 → 实际命中率低于标称值。
- * ⚠️ 这不是 bug，是把「你的猜测预算怎么花」变成了真实决策：猜得急 = 可能浪费次数，
- *    猜得慢 = 给人机更多机会。所以定标表里那三个数是**上限**，玩家打得越快、人机越吃亏。
- */
 
 /** 先到 3 局者胜（BO5），与多人模式的默认赛制一致 */
 const WINS_NEEDED = 3;
-
-/**
- * 档位 → i18n 键。**写成显式映射而不是模板字面量 `` t(`bot.tier${k}`) ``**：
- * 模板字面量虽然能过 `check-i18n-keys.mjs`（它靠 `/`([A-Za-z0-9._]+?)\$\{/` 收前缀，
- * 把 `bot.tier` 整段算作「被动态覆盖」），但那同时也意味着**键名打错时没有任何东西会拦**，
- * 只会在界面上原样显示 `bot.tierEsay`。写成字面量后，这些键会进 referenced 集合，
- * 键名一漂就在哨兵输出里现形。
- */
-const TIER_LABEL_KEY: Record<BotTier, string> = {
-  easy: 'bot.tierEasy',
-  medium: 'bot.tierMedium',
-  hard: 'bot.tierHard',
-  nightmare: 'bot.tierNightmare',
-};
-
-/**
- * 档位按钮的**展示顺序**。顺序 = 由弱到强，噩梦在最右（它是最强档）。
- * ⚠️ 用这个数组而不是 `Object.keys(BOT_TIERS)`：后者的顺序取决于字面量书写顺序，
- *    这里显式列出，UI 顺序不会因为引擎里调换两行而改变。
- */
-const TIER_ORDER: readonly BotTier[] = ['easy', 'medium', 'hard', 'nightmare'];
-
-/**
- * 档位的**说明文案**（「低级人机：只看种族/阵营/性别…」）已按需求④整段删除 ——
- * 连同 `bot.description`（「为什么要搞人机」）一起。
- * ⚠️ 三档的**档位名**（`TIER_LABEL_KEY`）与局内状态文字**保留**，别顺手删。
- */
-
-// 🔴 2026-10-17 起**没有**「结算卡自动进入下一局」这个常量了。
-// 原来的 `ROUND_END_MS = 3000` 会在 3 秒后无条件开下一局 —— 玩家刚打完一局、比分还没看清，
-// 下一局已经开始计时（90 秒照走）。现在改成**由玩家决定**：结算卡上有明确的「开始下一局」
-// 按钮（`bot-next-round`），不点就一直停在结算页，想休息多久都行。
-// 为什么不做成「15 秒后自动开始」：那仍然会在玩家放下手机时偷偷开一局并计时，
-// 而这正是用户要求修掉的那种体验（「要有休息时间或让玩家决定」）。
-// ⚠️ 别把这段改回自动跳转：`tests/bot-smoke.mjs` 现在按「点按钮才进下一局」验证。
 
 const roster = charactersData as Character[];
 
@@ -163,40 +74,8 @@ interface MatchState {
   saved: boolean;
 }
 
-interface RoundWin {
-  winner: 'me' | 'bot' | null;
-  targetName: string;
-  score: string;
-}
-
-/**
- * 一行 GuessComparisons → `colorRows` 形状的 11 槽颜色行。
- *
- * 槽位与 `server/socket/game.js` 的 `colorRows` 逐字对齐：
- *   [0] 名称列、[1..9] = class, subclass, faction, rarity, race, gender, releaseYear,
- *   position, tags、[10] artist。
- * 本页没有服务端，所以这行由前端**自己拼**，但形状必须一致 —— 右侧棋盘靠
- * `col.dataIdx` 取值，槽位错一格就是整块棋盘串色。
- *
- * ⚠️ `[0]` 名称列：多人房里由服务端判定「这次猜测是不是答案」。这里同样如实算 ——
- *    人机猜中的那一行名字列会变绿。但那一格**根本渲染不出来**：`isAnswer` 为真的那一步
- *    紧接着就 `finishRound('bot')`（见 botMove），而右侧棋盘整块挂在 `stage === 'playing'`
- *    之下，局一结就整块卸掉。所以绿格子只存在于 state 里，没有一个瞬间是可见的。
- *    （早先这里写的是「只在本局已结束时才可能被看到」—— 那是错的：局末渲染的是结算卡，
- *     棋盘不在场，所谓「看到了」的窗口并不存在。）
- */
-function toColorRow(c: GuessComparisons, isAnswer: boolean): string[] {
-  return [
-    isAnswer ? 'correct' : 'wrong',
-    c.class, c.subclass, c.faction, c.rarity, c.race, c.gender,
-    c.releaseYear, c.position, c.tags,
-    c.artist ?? 'wrong',
-  ];
-}
-
 export default function BotPage() {
   const { t } = useI18n();
-  const router = useRouter();
 
   const [stage, setStage] = useState<'menu' | 'playing' | 'roundEnd' | 'matchEnd'>('menu');
   const [tier, setTier] = useState<BotTier>('easy');
@@ -230,31 +109,12 @@ export default function BotPage() {
     tier: 'easy', botIdentity: null, myWins: 0, botWins: 0, myTotalGuesses: 0,
     myGuessLog: [], roundIndex: 0, pastTargets: [], saved: false,
   });
-  const myBoardScrollRef = useRef<HTMLDivElement>(null);
-  const botBoardScrollRef = useRef<HTMLDivElement>(null);
 
-  /**
-   * 右侧棋盘的列定义。**与左盘逐字相同**（多人房也是两侧同列），本页两盘都去掉星级。
-   *
-   * dataIdx 用 ATTR_KEYS 的下标 +1 —— 前 9 个词条在 ATTR_KEYS 与 ALL_ATTR_KEYS 里下标相同，
-   * 所以直接 `1 + i` 是对的。⚠️ 若日后把 artist 也放进右盘，必须改成
-   * `1 + ALL_ATTR_KEYS.indexOf(a)`，否则画师列会去读**名字列**的颜色（静默串色）。
-   *
-   * 🔴 **删列时顺序不能反**：先 `.map()` 拿到原下标算好 `dataIdx`，**再** `.filter()` 掉
-   *    rarity。反过来的话 `i` 变成过滤后的新下标，从 rarity 之后的所有列都会去读前一列的
-   *    颜色 —— 而且是**看起来很正常**的错色，只有逐格对答案才看得出来。
-   */
-  const displayCols = useMemo(() => ([
-    { key: 'name', label: t('table.name'), dataIdx: 0 },
-    ...ATTR_KEYS
-      .map((a, i) => ({ key: a as string, label: t(ATTR_LABEL_KEYS[a]), dataIdx: 1 + i }))
-      .filter(c => c.key !== 'rarity'),
-  ]), [t]);
-
-  const botColorRows = useMemo(
-    () => botGuesses.map(g => toColorRow(g.comparisons, target ? g.character.id === target.id : false)),
-    [botGuesses, target],
-  );
+  // 两侧使用同一组颜色槽位。棋盘隐藏星级，机器人的可见属性由 bot-engine 单独约束。
+  const botColorRows = useMemo(() => botGuesses.map(row => [
+    row.character.id === target?.id ? 'correct' : 'wrong',
+    ...ALL_ATTR_KEYS.map(key => row.comparisons[key] ?? 'wrong'),
+  ]), [botGuesses, target]);
 
   // ───────────────────────── 结算 ─────────────────────────
 
@@ -605,34 +465,7 @@ export default function BotPage() {
       <Header />
       <div className="page-scroll flex flex-col items-center">
 
-        {/* ===== Menu ===== */}
-        {stage === 'menu' && (
-          <div className="card text-center w-full max-w-[450px]">
-            <button onClick={() => router.push('/multiplayer')} className="btn-o mb-3">
-              ← {t('multi.back')}
-            </button>
-            <ModeArt src="/icons/menu-multi.png" />
-            <h1 className="scr-ttl mb-3.5">🤖 {t('bot.title')}</h1>
-
-            <div className="sec-note mb-2">{t('bot.tierLabel')}</div>
-            <div className="flex justify-center gap-2 mb-2 flex-wrap">
-              {TIER_ORDER.map(k => (
-                <button
-                  key={k}
-                  data-testid={`bot-tier-${k}`}
-                  onClick={() => setTier(k)}
-                  className={tier === k ? 'tchip on' : 'tchip off'}
-                >
-                  {t(TIER_LABEL_KEY[k])}
-                </button>
-              ))}
-            </div>
-            {/* 这里原本还有一行「本档注意到哪几列」的说明文案 + 顶上那句「为什么要搞人机」，
-                已按需求④整段删除。⚠️ 档位按钮（`bot-tier-*`）与档位名保留。 */}
-
-            <button onClick={startMatch} data-testid="bot-start" className="btn-p w-full">🤖 {t('bot.start')}</button>
-          </div>
-        )}
+        {stage === 'menu' && <BotMenu tier={tier} setTier={setTier} startMatch={startMatch} />}
 
         {/* ===== Playing ===== */}
         {stage === 'playing' && (
@@ -662,129 +495,23 @@ export default function BotPage() {
                 ? t('bot.botOut', { count: botMaxGuesses })
                 : t('bot.thinking', { name: botName })}
             </div>
-            <div className="flex flex-wrap gap-3">
-              <div className="flex-1 basis-[48%] min-w-[260px]">
-                <div className="board-ttl">{t('multi.yourGuesses')}</div>
-                <div ref={myBoardScrollRef} className="scroll-slider-container overflow-x-auto scroll-smooth">
-                  {/* 恒 hideRarity（需求②：人机页棋盘删掉星级列）。
-                      ⚠️ 收的必须是**常量 true**、不是 `{tier === 'hard'}` —— 本页的 difficulty
-                      是**人机档位**而不是题库难度，把两者焊在一起会让三档的强度无法归因。
-                      三档一律不显示星级：右侧人机盘同步删列，人机内部读的 `TIER_ATTRS` 也
-                      去掉了 rarity（玩家看不见的信号，人机也不许用 —— 两边同信息才是干净基准）。 */}
-                  <GuessTable
-                    guesses={myGuesses}
-                    target={target}
-                    hideRarity
-                    displayAttributes={null}
-                    staggerKey={myGuesses.length}
-                  />
-                </div>
-                <ScrollSlider containerRef={myBoardScrollRef} />
-              </div>
-              <div className="flex-1 basis-[48%] min-w-[260px]">
-                <div className="board-ttl mc" data-testid="bot-board-title">{t('multi.oppGuesses', { name: botName, count: botGuesses.length })}</div>
-                <div ref={botBoardScrollRef} className="scroll-slider-container overflow-x-auto scroll-smooth">
-                  <table className="opp-grid" data-testid="bot-opp-grid">
-                    <thead><tr>{displayCols.map((c, i) => <th key={i} className="zh">{c.label}</th>)}</tr></thead>
-                    <tbody>
-                      {botColorRows.length === 0
-                        ? <tr><td colSpan={displayCols.length} className="empty">{t('multi.waitingOppGuess')}</td></tr>
-                        : [...botColorRows].reverse().map((row, i) => (
-                          <tr key={i} data-testid="bot-opp-row" className="animate-[surface-enter_0.35s_both]">
-                            {displayCols.map((col, j) => {
-                              const color = row[col.dataIdx] ?? '#444';
-                              return (
-                                <td key={j}>
-                                  <span className={color === 'correct' ? 'opp-dot d-ok' : color === 'close' ? 'opp-dot d-cl' : color === 'wrong' ? 'opp-dot d-no' : 'opp-dot'} />
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                    </tbody>
-                  </table>
-                </div>
-                <ScrollSlider containerRef={botBoardScrollRef} />
-              </div>
-            </div>
+            <Boards bot guesses={myGuesses} target={target} hideRarity displayAttributes={null}
+              oppName={botName} oppGuessCount={botGuesses.length} oppGrid={botColorRows} />
           </div>
         )}
 
-        {/* ===== Round End =====
-            🔴 2026-10-17 起**不自动**进入下一局：这里从 `<button onClick={newRound}>`
-               改成了普通容器 + 显式「开始下一局」按钮。理由见文件顶部（原 ROUND_END_MS 的注释）：
-               让玩家打完一局能喘口气、看清比分与谜底，**由他决定何时开始下一局的 90 秒**。
-               ⚠️ 别把外层改回按钮：按钮里再放按钮是非法 HTML，且整卡点击会让玩家误触开新局。 */}
-        {stage === 'roundEnd' && roundWin && (
-          <div
-            data-testid="bot-round-end"
-            className="card text-center w-full max-w-[400px] mt-4"
-          >
-            {/* 单局情绪图 —— 与多人页**取同一组图、同一个函数**（需求⑤）：
-                  猜中 → right、战败 → error、平局/超时 → draw-1..5（FNV 哈希，不闪）。
-                ⚠️ 这里传 `{ targetName, score }`（不含 reason）—— 人机局的平局与超时在
-                   客户端**区分不出来**（`finishRound(null)` 两种来源共用一条出口），
-                   所以取图种子只有名字与比分。这不影响「同一局恒定」，只是超时那一支
-                   与多人页落到哪张图上可能不同 —— 这是**已知且可接受**的：
-                   两边可用的信号本来就不同，硬凑只会让这段代码撒谎。 */}
-            <ModeArt src={
-              roundWin.winner === 'me' ? '/icons/right.png'
-                : roundWin.winner === 'bot' ? '/icons/error.png'
-                  : `/icons/draw-${drawArtIndex(roundWin)}.png`
-            } />
-            <div className="emoji-lg sm" data-testid="bot-round-result">
-              {roundWin.winner === 'me' ? t('multi.youWinRound')
-                : roundWin.winner === 'bot' ? t('multi.oppWinRound')
-                  : t('multi.roundDraw')}
-            </div>
-            <p className="sec-note" data-testid="bot-answer">{t('multi.answerWithScore', { name: roundWin.targetName, score: roundWin.score })}</p>
-            <p className="sec-note mt-3">{t('bot.nextRoundHint')}</p>
-            <button
-              type="button"
-              onClick={newRound}
-              data-testid="bot-next-round"
-              className="btn-p w-full mt-3"
-            >
-              ▶ {t('bot.nextRound')}
-            </button>
-          </div>
-        )}
-
-        {/* ===== Match End ===== */}
+        {stage === 'roundEnd' && roundWin && <BotRoundResult roundWin={roundWin} newRound={newRound} />}
         {stage === 'matchEnd' && matchEnd && (
-          <div className="card text-center w-full max-w-[400px] mt-4" data-testid="bot-match-end">
-            {/* 整场情绪图（需求⑤拍板）：整场胜 → happy.png、整场负 → error.png。
-                与多人页 matchEnd 同图。 */}
-            <ModeArt src={matchEnd.won ? '/icons/happy.png' : '/icons/error.png'} />
-            <h2 className="scr-ttl mb-2" data-testid="bot-match-result">{matchEnd.won ? t('bot.matchWin') : t('bot.matchLose')}</h2>
-            {/* 最后一局的谜底 —— 决定胜负的那一局反而最该看到答案（见 finishRound 的注释） */}
-            {roundWin && (
-              <p className="sec-note" data-testid="bot-final-answer">
-                {t('multi.answerWithScore', { name: roundWin.targetName, score: roundWin.score })}
-              </p>
-            )}
-            <p className="sec-note mb-4" data-testid="bot-match-score">{t('bot.matchScore', { mine: myWins, theirs: botWins })}</p>
-            <div className="bar-actions justify-center">
-              <button onClick={startMatch} data-testid="bot-restart" className="btn-p">🔄 {t('multi.playAgain')}</button>
-              <button onClick={backToMenu} data-testid="bot-exit" className="btn-o">{t('multi.exit')}</button>
-            </div>
-          </div>
+          <BotMatchResult won={matchEnd.won} roundWin={roundWin} myWins={myWins} botWins={botWins}
+            startMatch={startMatch} backToMenu={backToMenu} />
         )}
 
-        {/* ===== Surrender Confirm ===== */}
-        {/* `stage === 'playing'` 这道门**不是**冗余：确认框只对「正在打的这一局」有意义，
-            而 stage 在局末会离开 playing（roundEnd / matchEnd）。少了它，框会盖在结算卡上。 */}
         {stage === 'playing' && showSurrenderConfirm && (
           <div className="modal-mask">
             <div className="dlg dan text-center">
               <p className="dt justify-center">{t('multi.confirmSurrenderTitle')}</p>
-              {/* ⚠️ 人机页**不能**用 `multi.confirmSurrenderDesc`：那边「放弃」后本局还在打
-                  （只是你不能猜了），这边是当场判负 —— 同一个字符串描述不了两种后果。
-                  理由详见 confirmSurrender 上方的注释。标题（确定放弃本局？）两页同义，可共用。 */}
               <p className="db">{t('bot.confirmSurrenderDesc')}</p>
               <div className="df justify-center">
-                {/* testid 给冒烟用：确认按钮与「放弃本局」按钮在同一屏上不会同时出现，
-                    但按文案定位会随 i18n 改词而失效，故钉 testid。 */}
                 <button onClick={() => setShowSurrenderConfirm(false)} data-testid="bot-surrender-cancel" className="btn-o">{t('multi.cancel')}</button>
                 <button onClick={confirmSurrender} data-testid="bot-surrender-confirm" className="btn-bandan">{t('multi.confirmSurrender')}</button>
               </div>

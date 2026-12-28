@@ -21,7 +21,6 @@ export function useCountdown(options: UseCountdownOptions = {}) {
   const [isRunning, setIsRunning] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const expireTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const timeLeftRef = useRef(0);
   const onExpireRef = useRef(onExpire);
 
   // 保持回调引用最新，避免 useEffect 重新绑定
@@ -44,7 +43,6 @@ export function useCountdown(options: UseCountdownOptions = {}) {
   const start = useCallback((seconds: number) => {
     clearTimer();
     const sec = Math.max(0, Math.floor(seconds));
-    timeLeftRef.current = sec;
     setTimeLeft(sec);
     setIsRunning(sec > 0);
 
@@ -53,10 +51,10 @@ export function useCountdown(options: UseCountdownOptions = {}) {
       return;
     }
 
+    // 用绝对到期时间校正浏览器后台限频造成的漂移。
+    const deadline = Date.now() + sec * 1000;
     timerRef.current = setInterval(() => {
-      // Fix M4-3: 副作用移出 setState updater（纯函数化）
-      const next = timeLeftRef.current - 1;
-      timeLeftRef.current = next;
+      const next = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setTimeLeft(next);
       if (next <= 0) {
         clearTimer();
@@ -76,10 +74,8 @@ export function useCountdown(options: UseCountdownOptions = {}) {
     setIsRunning(false);
     if (seconds !== undefined) {
       const sec = Math.max(0, Math.floor(seconds));
-      timeLeftRef.current = sec;
       setTimeLeft(sec);
     } else {
-      timeLeftRef.current = 0;
       setTimeLeft(0);
     }
   }, [clearTimer]);

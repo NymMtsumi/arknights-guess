@@ -29,9 +29,11 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run check
-      - run: npm run lint
+      - run: npm run lint -- --max-warnings=0
+      - run: npm run check:contrast
       - run: npm run check:sort
       - run: npm run db:plan
+      - run: bash tests/deploy-rehearsal.sh
       - name: 检查运维脚本语法
         run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
   smoke:

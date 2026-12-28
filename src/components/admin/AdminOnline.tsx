@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import { getServerUrl, getToken } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
@@ -53,32 +54,30 @@ export default function AdminOnline() {
 
   const baseUrl = getServerUrl();
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     try {
       const token = getToken();
       const res = await fetch(`${baseUrl}/api/admin/online`, {
-        headers: { 'Authorization': `Bearer ${token}` },
+        signal, headers: { 'Authorization': `Bearer ${token}` },
       });
       if (!res.ok) {
         const data = await res.json();
         throw new Error(data.error || t('admin.common.loadFailed'));
       }
       const data: OnlineStats = await res.json();
+      if (signal.aborted) return;
       setStats(data);
       setError('');
     } catch (err) {
+      if (signal.aborted) return;
       // ⚠️ 轮询失败只记错误，**不清空 stats** —— 新数据拿不到时，
       // 列表保持上一次的结果（配合下面的 error 提示条），这是刻意设计。
       setError(errorMessage(err));
     }
-    setLoading(false);
+    if (!signal.aborted) setLoading(false);
   }, [baseUrl, t]);
 
-  useEffect(() => {
-    load();
-    const timer = setInterval(load, 10_000);
-    return () => clearInterval(timer);
-  }, [load]);
+  useRefresh(request, 10_000);
 
   if (loading && !stats) {
     return <div className="card"><div className="sk"><i /><i /><i /><i /></div></div>;

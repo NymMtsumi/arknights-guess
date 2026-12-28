@@ -20,6 +20,7 @@ node tests/bot-engine-test.mjs
 
 echo "==> 认证链路冒烟（API）"
 node tests/auth-smoke.mjs
+node --test tests/history-test.mjs
 
 echo "==> 管理面板冒烟（API）"
 node tests/admin-smoke.mjs
@@ -68,7 +69,10 @@ node tests/turtle-smoke.mjs
 echo "==> 人机对战页面冒烟（UI）"
 node tests/bot-smoke.mjs
 
-echo "==> 全路由横切冒烟（UI，13 路由 × 3 档）"
+echo "==> 全路由横切冒烟（UI，14 路由 × 3 档）"
 node tests/routes-smoke.mjs
+
+echo "==> 跨页导航、颜色对比、登录与快速切榜（UI）"
+node tests/navigation-smoke.mjs
 
 echo "✅ 全模块冒烟通过"

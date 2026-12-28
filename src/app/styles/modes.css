@@ -1,0 +1,249 @@
+/* ---------- 21.4 首页模式卡（竖向大卡） ----------
+   稿子 index-v12.html:359-452。globals 的 .menu-card 是「横排：图标 + 文字 + 右下箭头」，
+   这里是「竖排：图标 / 标题 / 英文副标」——形态不同，不是换色。
+   ⚠️ 只在 .home-page 内生效，/game 的难度选择器仍是旧形态。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+html[data-ui="v12"] .ui-v12 .home-page .menu-card {
+  --mc: var(--col-classic);
+  /* ⚠️ --mc-soft / --mc-tint 必须在这张卡自己身上重绑：
+     它们声明在 html[data-ui="v12"] 上，自定义属性在**声明它的元素**上求值，
+     卡上改 --mc 追不回来（本文件第 4 次踩这个坑）。 */
+  --mc-soft: var(--mc);
+  --mc-tint: var(--card-soft);
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 0;
+  min-height: 232px; padding: 30px 16px 24px;
+  border: 1px solid var(--line); border-radius: var(--r-lg);
+  text-align: center;
+  animation: card-in .55s cubic-bezier(.2, .72, .25, 1) both;
+  transition: transform .28s cubic-bezier(.2, .72, .25, 1), box-shadow .32s, border-color .3s;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .ui-v12 .home-page .menu-card {
+    --mc-soft: color-mix(in srgb, var(--mc) 26%, transparent);
+    --mc-tint: color-mix(in srgb, var(--mc) 12%, transparent);
+    background:
+      radial-gradient(130% 90% at 50% -6%, var(--mc-tint), transparent 58%),
+      linear-gradient(170deg, var(--panel-1), color-mix(in srgb, var(--panel-2) 72%, transparent));
+    box-shadow: var(--sh-card);
+  }
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* 顶部彩色呼吸发光条。稿子 index-v12.html:388-396。
+   globals 在 blast 主题下也用 ::before 画了一条 3px 通栏亮条，这里覆盖成稿子的「两端渐隐」。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-card::before {
+  content: '';
+  position: absolute; top: 0; left: 22%; right: 22%;
+  width: auto; height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, var(--mc), transparent);
+  box-shadow: 0 0 16px var(--mc-soft);
+  opacity: .85;
+  animation: rail-breathe 3.6s ease-in-out infinite;
+}
+@keyframes rail-breathe { 0%, 100% { opacity: .5; } 50% { opacity: .95; } }
+
+/* hover 斜扫光。稿子 index-v12.html:398-405。
+   ⚠️ 与 globals 的 .menu-card::after 是同一个伪元素但完全不同的动画模型
+      （globals 靠 left 过渡，稿子靠 keyframes），这里连 inset/width 一起改写。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-card::after {
+  content: '';
+  position: absolute; top: 0; left: -80%; right: auto; bottom: auto;
+  inset: auto;
+  width: 56%; height: 100%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .5), transparent);
+  transform: skewX(-14deg);
+  opacity: 0; pointer-events: none;
+  transition: none;
+}
+html[data-theme="blast"] .ui-v12 .home-page .menu-card::after {
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, .08), transparent);
+}
+html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover::after { animation: shine .85s ease both; }
+@keyframes shine { from { left: -80%; opacity: 0; } 20% { opacity: 1; } to { left: 130%; opacity: 0; } }
+
+/* 四张卡的强调色。稿子 index-v12.html:408-411。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-card.c-daily   { --mc: var(--col-daily); }
+html[data-ui="v12"] .ui-v12 .home-page .menu-card.c-classic { --mc: var(--col-classic); }
+html[data-ui="v12"] .ui-v12 .home-page .menu-card.c-multi   { --mc: var(--col-multi); }
+html[data-ui="v12"] .ui-v12 .home-page .menu-card.c-party   { --mc: var(--col-party); }
+
+/* hover 抬起。稿子 index-v12.html:451-455。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-lg), 0 14px 34px rgba(42, 62, 62, .10);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover {
+    border-color: color-mix(in srgb, var(--mc) 34%, transparent);
+    box-shadow: var(--sh-pop);
+  }
+}
+
+/* 图标槽位。稿子 index-v12.html:414-432 —— 从 43-56px 方角块改成 86-100px 圆角井。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-icon {
+  position: relative;
+  /* ⚠️ 稿子是 clamp(86px,9vw,100px)，这里刻意放大（用户要求「以图片为主体」）。
+     配套：.has-img 的 padding 从 12px 收到 7px（见下方 §21.4c）。
+     改这里要连带改 1792 行的窄屏覆盖，否则窄屏会突然比宽屏小一圈。 */
+  width: clamp(100px, 10.5vw, 118px);
+  height: auto;
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  border-radius: 22px;
+  overflow: hidden;
+  font-size: clamp(36px, 4vw, 44px);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  transition: transform .28s cubic-bezier(.2, .72, .25, 1), box-shadow .32s, border-color .3s;
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .ui-v12 .home-page .menu-icon {
+    background:
+      radial-gradient(130% 120% at 50% 18%, color-mix(in srgb, var(--mc) 30%, transparent), transparent 64%),
+      color-mix(in srgb, var(--mc) 8%, var(--panel-2));
+    border-color: color-mix(in srgb, var(--mc) 30%, var(--line));
+    box-shadow: inset 0 2px 8px color-mix(in srgb, var(--mc) 12%, transparent),
+                0 14px 26px -12px var(--mc-soft);
+  }
+  html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover .menu-icon {
+    transform: translateY(-5px) scale(1.05);
+    border-color: color-mix(in srgb, var(--mc) 52%, transparent);
+    box-shadow: inset 0 2px 8px color-mix(in srgb, var(--mc) 14%, transparent),
+                0 20px 34px -12px var(--mc-soft), 0 0 0 6px var(--mc-tint);
+  }
+}
+
+/* ---------- 21.4c 首页卡图再放大（用户要求，稿无此规定）----------
+   §21.2 的 .menu-icon.has-img 是全局 12px（(0,2,0)），这里收到 7px。
+   选择器 (0,5,0) 稳压，不需要 !important。
+   ⚠️ .has-img 只在 MenuCard 带路径图标时挂上，而 MenuCard 全站只有首页
+      src/app/page.tsx 的 4 张卡在用 —— 所以这条不会外溢到 /game 的难度选择器。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-icon.has-img { padding: 7px; }
+
+/* 卡内文字。稿子 index-v12.html:434-449（.menu-title / .menu-tag）。
+   线上这两个类是新加的（globals 里只有 .menu-label / .menu-description，名字不冲突）。 */
+html[data-ui="v12"] .ui-v12 .home-page .menu-title {
+  margin-top: 18px;
+  font-family: var(--f-cn); font-weight: 700;
+  font-size: clamp(17px, 1.6vw, 20px); letter-spacing: .14em; text-indent: .14em;
+  color: var(--text);
+  transition: color .3s;
+}
+html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover .menu-title { color: var(--mc); }
+html[data-ui="v12"] .ui-v12 .home-page .menu-tag {
+  margin-top: 8px;
+  font-family: var(--f-en); font-weight: 600;
+  font-size: 10px; letter-spacing: .28em; text-indent: .28em;
+  color: var(--text-3); text-transform: uppercase;
+  transition: color .3s;
+}
+html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover .menu-tag { color: var(--mc); }
+
+/* 窄屏：稿子 index-v12.html:824,847-852 */
+@media (max-width: 860px) {
+  html[data-ui="v12"] .ui-v12 .home-page .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+@media (max-width: 620px) {
+  html[data-ui="v12"] .ui-v12 .home-page .menu-grid { gap: 12px; margin-bottom: 28px; }
+  html[data-ui="v12"] .ui-v12 .home-page .menu-card { min-height: 168px; padding: 20px 8px 16px; }
+  /* 与 §21.4 的宽屏值等比下调（原 74px 对应稿的 86-100px 档） */
+  html[data-ui="v12"] .ui-v12 .home-page .menu-icon { width: 88px; border-radius: 18px; }
+  html[data-ui="v12"] .ui-v12 .home-page .menu-title { margin-top: 13px; font-size: 15px; }
+  html[data-ui="v12"] .ui-v12 .home-page .menu-tag { font-size: 8.5px; margin-top: 6px; }
+  html[data-ui="v12"] .ui-v12 .home-page .menu-card:hover { transform: none; }
+}
+
+/* ---------- 21.4b 白昼显色增强（稿子 index-v12.html:737-780）----------
+   ⚠️ 这一段**不是补丁，是第二套卡片/hero 样式**，而且它才是默认外观：
+      稿子里 .menu-card 的背景被定义了两次 —— 基块（第 363 行，暗色用）与本节
+      （第 747 行，白昼覆盖）。全站默认主题就是白昼，所以只搬基块 =
+      拿暗色的卡片光效画在白底上。此前正是如此 —— 这是
+      「大卡片、hero 样式没有改到 V12 设计稿」的直接原因，不是「差几个属性」。
+
+   主题名翻译：稿子只有 light / dark 两套，线上是两个主题名
+   （light 不带属性 / blast，见 globals.css 的主题矩阵）。
+     稿子 html:not([data-theme="dark"])  →  这里 :not([data-theme="blast"])
+   暗色侧不需要对应块 —— 基块本身就是暗色值。
+
+   特异性账（本文件第三次出现，见 1337 行）：
+     本条选择器 html[data-ui]:not():not() .ui-v12 .home-page .menu-card = (0,6,1)
+     高于本文件 §21.4 基块的 (0,4,1)，也高于 globals 的
+     html:not(...):not(...) .menu-card (0,3,1)，无需 !important。
+
+   为什么整段关在 @supports 里：这些值全靠 color-mix 算，
+   不支持时整条 background/box-shadow 声明会**失效**（不是退化成纯色）。
+   关起来可以保证「要么整块生效、要么整块不生效」，不会出现半新半旧的卡片。
+   不生效时的兜底是 globals 的浅色卡片，仍是浅色底 —— 不会出现暗底压白页。 */
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .home-hero {
+    border-color: color-mix(in srgb, var(--line-strong) 42%, var(--line));
+    box-shadow: var(--sh-card), 0 24px 56px -20px rgba(14, 156, 148, .30), 0 0 0 1px rgba(14, 156, 148, .07);
+  }
+  /* 稿子 742-746：hero 右上角一块青径向光斑。
+     ⚠️ §21.3（1450 行）把 .home-hero::after 关了（content:none）用来压制
+        globals 的斜光条 —— 这里要把它**重新打开**成稿子的光斑，不是叠加。
+        本条 (0,6,1) 稳压 §21.3 的 (0,4,1)。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .home-hero::after {
+    content: '';
+    position: absolute; top: 0; right: 12%; width: 230px; height: 100%;
+    pointer-events: none;
+    background: radial-gradient(120% 160% at 60% -10%, rgba(14, 156, 148, .10), transparent 60%);
+  }
+  /* 稿子 747-752：卡片洗底 —— 顶部 12% 模式色提亮 + 近白玻璃，外加同色 28px 光晕。
+     注意径向层与基块不同：基块是 130% 90% at 50% -6% / transparent 58%，
+     这里是 150% 110% at 50% -18% / transparent 60%，位置更高、范围更大。
+
+     ⚠️ 渐变末端依赖文件顶 :root 的 --panel-2 是**玻璃**值。
+        它一度是 `var(--card-soft)`（不透明 #f1ece1），末端会算出 alpha .90 的灰米色，
+        而稿子是 alpha .64 的近白 —— 实测：
+        稿子末端 = color(srgb 1 1 0.9927 / 0.641)，错误版 = color(srgb 0.960 0.946 0.914 / 0.905)。
+        卡片底部整片发灰就是它。令牌已改对，这里写 --panel-2 即可。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .menu-card {
+    background:
+      radial-gradient(150% 110% at 50% -18%, var(--mc-tint), transparent 60%),
+      linear-gradient(172deg, rgba(255, 255, 255, .99), color-mix(in srgb, var(--panel-2) 66%, rgba(255, 255, 255, .72)));
+    box-shadow: var(--sh-card), 0 0 28px -10px var(--mc-soft);
+  }
+  /* 稿子 753-762：顶部彩条从「两端渐隐 3px」改成「全宽 4px 实心色 + 同色光晕」。
+     基块的 left/right:22% 与 height:3px 在这里被覆盖；border-radius 与
+     rail-breathe 动画沿用基块，不重复声明。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .menu-card::before {
+    left: 0; right: 0; height: 4px;
+    background: linear-gradient(90deg,
+      color-mix(in srgb, var(--mc) 72%, #fff) 0%,
+      var(--mc) 24% 50%,
+      color-mix(in srgb, var(--mc) 72%, #fff) 76%,
+      color-mix(in srgb, var(--mc) 55%, #fff) 100%);
+    box-shadow: 0 1px 12px var(--mc-soft), 0 0 20px color-mix(in srgb, var(--mc) 30%, transparent);
+    opacity: .95;
+  }
+  /* 稿子 763-770：hover 从「深色投影 + 细描边」改成「同 --mc 46% 彩色大投影 + 5px 彩环」。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .menu-card:hover {
+    transform: translateY(-6px);
+    border-color: color-mix(in srgb, var(--mc) 58%, transparent);
+    box-shadow:
+      0 24px 50px -18px color-mix(in srgb, var(--mc) 46%, transparent),
+      0 0 0 5px color-mix(in srgb, var(--mc) 14%, transparent),
+      var(--sh-card);
+  }
+  /* 稿子 771-776：图标 hover 改用 46% 模式色深晕（基块用的是 --mc-soft = 26%）。
+     transform 与 border-color 不在这里 —— 沿用基块 1677-1678 行。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .menu-card:hover .menu-icon {
+    box-shadow:
+      inset 0 2px 8px color-mix(in srgb, var(--mc) 14%, transparent),
+      0 22px 40px -14px color-mix(in srgb, var(--mc) 46%, transparent),
+      0 0 0 6px var(--mc-tint);
+  }
+  /* 稿子 777-780：kicker 白昼提亮底色（基块 693-696 的光晕在这一段保留）。 */
+  html[data-ui="v12"]:not([data-theme="blast"]) .ui-v12 .home-page .hero-kicker {
+    background: color-mix(in srgb, var(--panel-2) 40%, rgba(255, 255, 255, .75));
+  }
+}

@@ -1,0 +1,115 @@
+/* ============================================
+   主题：浅色（Light）
+   复刻自 shnlfriberg.online 浅色主题
+   ============================================ */
+:root {
+  --bg: #f3f0ea;
+  --card: #ffffff;
+  --card-soft: #f8f5f0;
+  --border: rgba(32, 17, 24, .14);
+  --border-strong: rgba(32, 17, 24, .3);
+  --text: #201118;
+  --text-sec: #5f5058;
+  --text-light: #90838b;
+  --input-bg: #ffffff;
+  /* ⚠️ --primary 是**实心按钮的底色**，而按钮文字用的是 --bg (#f3f0ea)。
+     原来的 #0d8a8e 与该文字只有 3.66:1，低于 WCAG AA 正文要求的 4.5:1；
+     换成白字也救不了（#fff 在 #0d8a8e 上只有 4.16:1）—— 只能把底色压暗。
+     #0b7579 是保持色相不变、刚好越过 AA 的最近一档（4.81:1）。
+     反过来，--primary 当**文字**用在浅色底上时对比度同样受益（3.66 → 4.81）。
+     深色主题不吃这一档：blast 显式声明了自己的 --primary (#28C8CC)。 */
+  --primary: #0b7579;
+  --primary-hover: #0a6f73;
+  --primary-soft: rgba(11, 117, 121, .18);
+  --primary-strong: #074d50;
+  --success: #0e7a4b;
+  --warning: #ad5f00;
+  --danger: #cb3649;
+  --accent: #6a48d7;
+  --correct: #199a60;
+  --close: #cd7d0e;
+  --wrong: #a89ba3;
+  --shadow-sm: 0 3px 10px rgba(32, 17, 24, .07);
+  --shadow: 0 12px 30px rgba(32, 17, 24, .08);
+  --shadow-lg: 0 28px 70px rgba(32, 17, 24, .2);
+  --radius: 4px;
+  --radius-sm: 3px;
+  --content-max: 73.75rem;
+  --page-inline: clamp(1rem, 4vw, 3.25rem);
+  --fs-3xs: clamp(.66rem, .56rem + .45vw, .8rem);
+  --fs-2xs: clamp(.72rem, .62rem + .45vw, .86rem);
+  --fs-xs: clamp(.78rem, .7rem + .4vw, .92rem);
+  --language-accent: var(--primary);
+
+  color-scheme: light;
+}
+
+/* ============================================
+   主题：Blast（暗黑，默认）
+   复刻自 shnlfriberg.online blast 主题
+   ============================================ */
+html[data-theme="blast"] {
+  --bg: #0c1517;
+  --card: #131f22;
+  --card-soft: #0f1a1d;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(40, 200, 204, 0.42);
+  --text: #f0eeef;
+  --text-sec: #c4c0c3;
+  --text-light: #8a9396;
+  --input-bg: #0a1113;
+  --primary: #28C8CC;
+  --primary-hover: #3fd8dc;
+  --primary-soft: rgba(40, 200, 204, 0.13);
+  --primary-strong: #8ae8ea;
+  --success: #51d795;
+  --warning: #ffad49;
+  --danger: #ff6578;
+  --accent: #a281ff;
+  --correct: #38bd78;
+  --close: #d59632;
+  --wrong: #675563;
+  --shadow-sm: 0 3px 10px rgba(0, 0, 0, .15);
+  --shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+  --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.48);
+  --radius: 4px;
+  --radius-sm: 3px;
+  --content-max: 73.75rem;
+  --page-inline: clamp(1rem, 4vw, 3.25rem);
+  --fs-3xs: clamp(.66rem, .56rem + .45vw, .8rem);
+  --fs-2xs: clamp(.72rem, .62rem + .45vw, .86rem);
+  --fs-xs: clamp(.78rem, .7rem + .4vw, .92rem);
+  --language-accent: var(--primary);
+
+  color-scheme: dark;
+}
+
+/* ============================================
+   Tailwind v4 Theme 映射
+   ============================================ */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-soft: var(--card-soft);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-sec: var(--text-sec);
+  --color-text-light: var(--text-light);
+  --color-input-bg: var(--input-bg);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-strong: var(--primary-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --color-correct: var(--correct);
+  --color-close: var(--close);
+  --color-wrong: var(--wrong);
+  --color-shadow: rgba(32, 17, 24, 0.08);
+  --color-shadow-lg: rgba(32, 17, 24, 0.2);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: Impact, Bahnschrift, "Arial Narrow", "Microsoft YaHei", sans-serif;
+}

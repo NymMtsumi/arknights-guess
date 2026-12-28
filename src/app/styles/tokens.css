@@ -1,0 +1,133 @@
+/* ============================================
+   1. 令牌别名 —— 草稿词汇表 → 线上令牌
+   ============================================
+   能直接映射的一律用 var() 引用，于是自动跟随主题切换，不需要每个主题各写一遍。
+
+   ⚠️ 每个暗色主题都必须**显式声明**下面每一个新增令牌，不能靠继承 :root：
+      未列出的令牌会回退到 :root 的**浅色值**（见 globals.css 末尾的说明）。
+      新增的 --ok-soft/--panel-3 等若留空，管理面板在暗色主题下会拿到
+      浅色主题的浅底绿/浅底橙 —— 在深色面上发白。这是既有行为，但新令牌不该继续踩。
+      （历史上踩得最狠的是已删除的酒红主题 blast-wine：它只覆盖了 7 个令牌，
+       其余全是浅色回退。现在暗色只剩 blast 一条，那段教训仍适用于将来新增的主题。） */
+:root {
+  /* —— 可直接映射的 —— */
+  --line: var(--border);
+  --line-strong: var(--border-strong);
+  /* ⚠️ 这两个**不是** --card/--card-soft 的别名，是稿子的**玻璃**档：
+     浅色 rgba(255,255,252,.82/.6)，暗色 rgba(21,34,38,.8)/rgba(24,39,43,.55)
+     （index-v12.html:40,41,105,106）。
+     曾经这里写的是 `--panel-1: var(--card); --panel-2: var(--card-soft);` —— 那是错的：
+     稿子这一档是半透明近白，别名过来变成不透明台面 #fff / #f1ece1。
+     --panel-1 差 ~2/255 看不出来；--panel-2 差 ~20/255（近白 → 灰米色），
+     而它被卡片洗底、图标井、表格头、输入框、分段控件等 ~30 处消费 ——
+     于是「整站的东西都比稿子灰一档」。首页大卡片底部整片发灰、
+     图标井发灰，根因都是这一行。 */
+  --panel-1: rgba(255, 255, 252, .82);
+  --panel-2: rgba(255, 255, 252, .60);
+  /* 玻璃面 —— .card/.rail/.stat 的底。
+     ⚠️ 上面 39-48 行那段旧注释（「稿子里输入框/按钮底色是不透明的」）**已被实测推翻**：
+        getComputedStyle 读稿子的 --panel-2 = rgba(255,255,252,.6)，就是半透明的。
+        当初判成「不透明」是因为它叠在近白的页面底上，渲染出来也是近白 ——
+        像素取样分不出来，计算值一读就露馅。--panel-2 因此已改为稿子的 glass 值。 */
+  --glass-1: rgba(255, 255, 252, .82);
+  --glass-1: color-mix(in srgb, var(--card) 82%, transparent);
+  --glass-2: rgba(255, 255, 252, .60);
+  --glass-2: color-mix(in srgb, var(--card) 60%, transparent);
+  --text-2: var(--text-sec);
+  --text-3: var(--text-light);
+  --ok: var(--success);
+  --warn: var(--warning);
+  /* 猜表的「错误」灰。稿子里 --no 是独立一档色（game.html:41/70），不是 --text-3：
+     它是**实心格子底**，要能和白字形成对比，所以比 --text-3 更实。 */
+  --no: #a4b3b4;
+  /* ⚠️ 必须引用 --v12-r-*，**不能**写成 var(--radius) / var(--radius-sm)。
+     自定义属性在**声明它的元素**上求值：本块在 :root，而 --radius 的重绑
+     （v12.css:110）发生在 .ui-v12 —— 那是个后代元素。所以 `--r-md: var(--radius)`
+     会在 :root 上就凝固成浅色主题的 4px，后代继承到的是算好的 4px，
+     .ui-v12 上的重绑永远追不回来。
+     症状：卡片对（--r-lg 写死了 16px），但按钮/输入框/指标卡/分页全停在旧的 3–4px。
+     兜底值不能省：v12.css 未加载时 --v12-r-* 未定义，否则整组圆角塌成 0。 */
+  --r-sm: var(--v12-r-sm, 7px);
+  --r-md: var(--v12-r-md, 12px);
+  --r-lg: var(--v12-r-lg, 16px);
+  --sh-card: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --sh-pop: var(--shadow-lg);
+
+  /* —— 线上缺失、需新建的 —— */
+  --panel-3: rgba(245, 241, 232, .66);
+  /* 徽标的浅底色与描边 —— **从各自的前景色派生**，不再写死十六进制。
+     原先底色写的是设计稿的绿 #1fa566、文字走应用的 --success #0e7a4b：
+     同一个徽标里两个色相打架，而且换主题时底色不会跟着走。
+     派生之后三个主题自动一致，也不必再逐主题手抄这四行。
+     双行是刻意的：第二行算不出来时（旧 WebView 无 color-mix）保留第一行。 */
+  --ok-soft: rgba(31, 165, 102, .12);
+  --ok-soft: color-mix(in srgb, var(--success) 12%, transparent);
+  --warn-soft: rgba(223, 154, 38, .14);
+  --warn-soft: color-mix(in srgb, var(--warning) 14%, transparent);
+  --danger-soft: rgba(224, 68, 62, .13);
+  --danger-soft: color-mix(in srgb, var(--danger) 13%, transparent);
+  --no-soft: rgba(164, 179, 180, .14);
+  --no-soft: color-mix(in srgb, var(--text-light) 14%, transparent);
+  --ok-line: rgba(31, 165, 102, .28);
+  --ok-line: color-mix(in srgb, var(--success) 28%, transparent);
+  --warn-line: rgba(223, 154, 38, .30);
+  --warn-line: color-mix(in srgb, var(--warning) 30%, transparent);
+  --danger-line: rgba(224, 68, 62, .30);
+  --danger-line: color-mix(in srgb, var(--danger) 30%, transparent);
+  --glass-blur: blur(16px) saturate(150%);
+  --primary-softer: rgba(14, 156, 148, .06);
+  --primary-ink: #ffffff;
+  /* 稿子 index-v12.html:53 的 --primary-soft 与 :71 的 --glow-strong ——
+     这两个此前**根本没建**，于是 .btn-o:hover / .btn-p:hover 的光晕全缺
+     （稿子 704-707 的按钮互动光效整段落不下来）。补上。 */
+  --primary-soft: rgba(14, 156, 148, .10);
+  --glow-strong: rgba(14, 156, 148, .86);
+  --col-daily: #3f86c7;
+
+  --f-cn: 'Microsoft YaHei UI', 'Source Han Sans SC', 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  --f-en: 'Chakra Petch', 'Bahnschrift', 'Arial Narrow', 'Segoe UI', sans-serif;
+  --f-mono: 'Cascadia Mono', 'Consolas', monospace;
+
+  /* —— 氛围层：极光光晕 / 网格 / 上升光点 ——
+     设计稿把这三层放在 <body> 顶层（index-v12.html:874-876），是本版**最显眼**的
+     招牌视觉。缺了它，整站只看得出「换了配色」，看不出换了设计。
+     取值：浅色 = 稿子的 light 值，暗色 = 稿子的 dark 值。 */
+  --grid: rgba(20, 120, 116, .075);
+  --aurora-1: rgba(14, 156, 148, .18);
+  --aurora-2: rgba(31, 165, 102, .15);
+  --aurora-3: rgba(139, 99, 224, .14);
+  --aurora-4: rgba(63, 134, 199, .16);
+  --glow-soft: rgba(14, 156, 148, .46);
+  --glow-mid: rgba(14, 156, 148, .62);
+}
+
+html[data-theme="blast"] {
+  --panel-3: rgba(18, 30, 34, .6);
+  --grid: rgba(120, 230, 218, .04);
+  --aurora-1: rgba(60, 224, 207, .10);
+  --aurora-2: rgba(52, 211, 145, .08);
+  --aurora-3: rgba(171, 141, 248, .08);
+  --aurora-4: rgba(103, 174, 230, .09);
+  --glow-soft: rgba(60, 224, 207, .45);
+  --glow-mid: rgba(60, 224, 207, .6);
+  --no: #5d7277;
+  /* 浅底色/描边不在这里手抄 —— 它们在 :root 从本主题的 --success/--danger 派生 */
+  --glass-blur: blur(18px) saturate(150%);
+  --primary-softer: rgba(60, 224, 207, .07);
+  --primary-ink: #04231f;
+  --primary-soft: rgba(60, 224, 207, .13);
+  --glow-strong: rgba(60, 224, 207, .85);
+  --panel-1: rgba(21, 34, 38, .8);
+  --panel-2: rgba(24, 39, 43, .55);
+  --col-daily: #67aee6;
+  --sh-card: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+/* 这里原是第三套主题 blast-wine（酒红）的令牌覆盖块，已随该主题删除。
+   它当时按「暗色值 + 酒红自己的面板色」写，是为了在只覆盖 7 个令牌的
+   blast-wine 上补齐 --panel-3 / --ok-soft 这批新增令牌（见本节开头）。
+   现在暗色只有 blast，上面那一块就是全部。 */
+
+/* 管理端强调色借「档案蓝」—— 管理员长时间盯表格，蓝比青绿耐看，
+   也让「这是运维界面」一眼可辨。只影响这一棵子树。 */
+.ui-admin { --mc: var(--col-daily); }

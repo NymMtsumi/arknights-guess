@@ -1,0 +1,363 @@
+/* ============================================
+   20. 派对 / 多人 与弹窗收尾 —— 铺页时按实测缺口补齐
+   ============================================
+   这一节的类**不来自某一份稿子的单个选择器**，而是铺 /party 与 /multiplayer 时
+   真实撞到的缺口。每条都标了来源文件:行号，「谁在用」写清楚 —— 因为这类
+   「补出来的类」最容易在后续 review 时被当成没人用的死代码删掉。
+
+   全部只用令牌，不写死颜色 —— 各主题自动跟着走（稿子是 light/dark 两套，
+   线上是 light/blast 两套，写死值必然在另一套主题上破相）。 */
+
+/* —— 屏幕主标题 ——
+   用在：party/page.tsx:154,198（.hero-title）、multiplayer/page.tsx:591,631,656,756,845、
+        party/PartyEnd.tsx:36、party/RoundReveal.tsx:32、party/WaitingRoom.tsx:87（.scr-ttl）。
+   两种命名的来历不同（一个来自 game 页、一个来自 modes 稿的 .screen-title），
+   这里让它们指向同一组值，避免同一种标题在同一站里有两个字号。
+
+   值**逐字**来自稿子 index-v12-modes.html:311：
+     .screen-title { margin-top:7px; font-size:22px; font-weight:800;
+                     letter-spacing:.08em; color:var(--text); }
+   注意稿子**没有** font-family、**没有** font-style:italic。
+   早前这里写成 display 字体 + italic + 900 + clamp() 属自创形态，已按稿子改回；
+   margin-top:7px 不收（它是 .screen-head 内部的间距，与本站布局无关），
+   外边距沿用原来的 margin: 0 0 12px。 */
+.hero-title,
+.scr-ttl { font-weight: 800; font-size: 22px; letter-spacing: .08em;
+  color: var(--text); margin: 0 0 12px; }
+/* 稿子的两档响应式（modes:808 在 max-width:860px 内、modes:827 在 max-width:620px 内） */
+@media (max-width: 860px) { .hero-title, .scr-ttl { font-size: 19px; } }
+@media (max-width: 620px) { .hero-title, .scr-ttl { font-size: 17px; } }
+/* ⚠️ 稿子**没有** .sm 变体 —— 等待室「等待玩家加入」(modes:1572)、倒数「准备开始…」(modes:1629)、
+   回合结算「第 2/5 回合结果」(modes:1736) 在稿子里一律是全尺寸 .screen-title。
+   所以这里也不留 .sm，原调用点的 sm 已同步删除。 */
+
+/* —— 倒数大数字 ——
+   用在：party/page.tsx:197。等宽字是必须的 —— 秒数每跳一次宽度就变一下会抖。 */
+.big-num { font-family: var(--f-mono); font-size: 4rem; font-weight: 700;
+  line-height: 1; color: var(--mc); font-variant-numeric: tabular-nums; }
+
+/* —— 房间码 ——
+   用在：multiplayer/page.tsx:730（大）、:616（sm）。
+   ⚠️ 用到这个类的元素**必须**仍是「内容就是裸 4 位数字」的文本节点 ——
+      tests/multiplayer-smoke.mjs 靠 /^\d{4}$/ 匹配整段文本来自动读房间码。
+      要加装饰（前缀、分隔符）就另起一个兄弟元素，不要写进这里。 */
+.code-big { font-family: var(--f-mono); font-size: 3rem; font-weight: 900;
+  letter-spacing: .12em; line-height: 1.1; color: var(--mc);
+  font-variant-numeric: tabular-nums; }
+.code-big.sm { font-size: 1.3rem; letter-spacing: .1em; }
+
+/* —— 结算 / 空态的大表情 ——
+   用在：multiplayer/page.tsx:755,844（.emoji-lg）、:830,876（.emoji-lg.sm）。 */
+.emoji-lg { font-size: 2.5rem; line-height: 1; margin-bottom: 10px; }
+.emoji-lg.sm { font-size: 2rem; margin-bottom: 6px; }
+
+/* —— 双棋盘小标题 ——
+   用在：multiplayer/page.tsx:794（自己）/ :799（对手，.mc 强调）。
+   稿子对应 .section-label（index-v12-modes.html:490）。 */
+.board-ttl { margin-bottom: 6px; font-size: .85rem; font-weight: 700;
+  letter-spacing: .04em; color: var(--mc); }
+.board-ttl.mc { color: var(--accent); }
+
+/* —— 对手颜色网格 ——
+   用在：multiplayer/page.tsx:801（.opp-grid）、:812（.opp-dot + .d-*）。
+   ⚠️ 这是**刻意的信息隐藏**：只显示对方每列绿/黄/灰，不暴露具体猜测内容。
+      样式怎么改都行，但 .d-ok/.d-cl/.d-no 的取值逻辑不许动，
+      也**不许**在这里加任何显示文本的能力。 */
+.opp-grid { width: 100%; border-collapse: collapse; font-size: .65rem; }
+.opp-grid th { padding: 3px 2px; font-weight: 600; color: var(--text-3);
+  border-bottom: 1px solid var(--line); white-space: nowrap; }
+.opp-grid td { padding: 3px 2px; text-align: center; }
+.opp-dot { display: inline-block; width: 12px; height: 12px; border-radius: 2px;
+  /* 兜底：未知/未开猜的格子。baseline 的 else 分支原本是 #444 */
+  background: var(--panel-3); }
+.opp-dot.d-ok { background: var(--ok); box-shadow: 0 0 6px var(--ok-soft); }
+.opp-dot.d-cl { background: var(--warn); box-shadow: 0 0 6px var(--warn-soft); }
+.opp-dot.d-no { background: var(--no); opacity: .55; }
+
+/* —— 倒计时告急 ——
+   用在：multiplayer/page.tsx:776。稿子对应 .timer.low（index-v12-modes.html:453）。
+   ⚠️ 只改颜色，不改任何计时逻辑。 */
+.hud .n.low { color: var(--danger); text-shadow: 0 0 16px var(--danger-soft);
+  animation: tlow 1s ease-in-out infinite; }
+@keyframes tlow { 50% { opacity: .55; } }
+
+/* —— 卡片内上分隔线 ——
+   用在：multiplayer/page.tsx:642（现暂用 Tailwind border-t 任意值）。 */
+.div-top { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* —— 实心危险按钮 ——
+   用在：multiplayer/page.tsx:866「确认放弃」。
+   与 .btn-dan 的分工：.btn-dan 是描边（次级危险），.btn-bandan 是实心
+   （不可逆 + 已在确认弹窗里二次确认过，所以视觉权重给到最高）。 */
+.btn-bandan { display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 10px 20px; font-size: 13px; font-weight: 700; line-height: 1;
+  border: 1px solid var(--danger); border-radius: var(--r-sm);
+  background: var(--danger); color: #fff; cursor: pointer;
+  transition: filter .16s, transform .16s; }
+.btn-bandan:hover { filter: brightness(1.08); }
+.btn-bandan:active { transform: translateY(1px); }
+
+/* —— 错误浮条 ——
+   用在：party/page.tsx:213、:215。稿子无此形态（稿子是静态的），
+   但线上需要一个盖在页面上的瞬时错误提示，且必须和语义色提示区分开：
+   .formmsg.err 是**页内浅底**提示，.toast 是**浮起实心**提示。 */
+.toast { display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px; border-radius: var(--r-md);
+  font-size: .9rem; font-weight: 700; line-height: 1.4;
+  background: var(--danger); color: #fff; box-shadow: var(--sh-pop); }
+.toast .x { flex: 0 0 auto; width: 22px; height: 22px; display: grid; place-items: center;
+  font-size: 13px; color: #fff; background: transparent; border: none;
+  border-radius: 4px; cursor: pointer; opacity: .8; }
+.toast .x:hover { opacity: 1; }
+
+/* —— 弹窗收尾（§19 补丁）—— */
+
+/* 标题紧跟说明时收窄间距：.mhd(mb 14) + .sec-note(mt 11) = 25px 太松，稿子是 14px。
+   用在：RulesDialog.tsx:27、CreditsDialog.tsx:53。 */
+.mhd + .sec-note { margin-top: 0; }
+
+/* 更新日志条目里的标题行。用在：ChangelogDialog.tsx:108。
+   裸 .d2 是等宽日期（11px/主题色），标题混进去会一起变成等宽小字。 */
+.log .ent .t2 { font-size: 13px; font-weight: 700; color: var(--text); }
+
+/* 空态大表情。⚠️ 不要和 .empty .eic 混用 —— 那个是等宽大写的小标签（10px），
+   用来排「EMPTY / NO DATA」这类字，不是表情。用在：CreditsDialog.tsx:85。 */
+.empty .emoj { font-size: 3rem; line-height: 1; margin-bottom: 10px; }
+
+/* .bar-actions 带 margin-top:18px（§18），放进 flex 居中的 .mfoot 会被推下去 ~9px。
+   用在：AnnouncementPopup.tsx:87 若改用 .bar-actions。 */
+.mfoot .bar-actions { margin-top: 0; }
+
+/* 公告弹窗原先 z-[60]，要盖在其他弹窗之上。用在：AnnouncementPopup.tsx:66。 */
+.modal-mask.top { z-index: 60; }
+
+/* 窄弹窗变体。规则/更新日志是 max-w-lg(32rem) 走默认；
+   致谢原本 440px、公告原本 max-w-md(28rem) 走这条。
+   用在：CreditsDialog.tsx、AnnouncementPopup.tsx。 */
+.modal-mask > .dlg.sm { max-width: 28rem; }
+
+/* 连接中卡片的表情原本 2rem，.dlg .dhero 是 4rem（那是结算卡的大表情）。
+   用在：party/page.tsx:223。 */
+.dlg .dhero.sm { font-size: 2rem; margin-bottom: 12px; }
+
+/* ============================================
+   21. 派对 / 多人 的「丢失外观」回收
+   ============================================
+   第 20 节补的是**没有等价类可挂**的缺口（引用不存在 → 元素退化成浏览器默认样式）。
+   这一节补的是另一类：迁移时**有类可挂、但语义不对**，于是旧观感被换掉的地方。
+   来源全部是 index-v12-modes.html 里本来就画好、但 §18 没搬过来的那几组。
+
+   ⚠️ 稿子这几组用了 color-mix()。**不能**用「两行同名」做回退 ——
+      自定义属性的值在解析期永远合法，第二行会无条件胜出；不支持时整条变成
+      invalid-at-computed-value-time 而不是退回第一行。必须 @supports 门控。
+      （与 v12.css:51 记录的是同一个坑。） */
+
+/* —— 卡片内小节标题 ——
+   用在：Lobby.tsx:87,110（现误用 .hero-title.sm，1.25rem 过大）、
+        WaitingRoom.tsx:104（现用 Tailwind text-sm）。
+   .card-hd h2 只认 h2 子元素，这些位置是 div/h3，所以单开一类。 */
+.card-sub { margin-bottom: 12px; font-size: .95rem; font-weight: 700; color: var(--text); }
+
+/* —— 卡片强调态（描边高亮，不改底色）——
+   用在：Lobby.tsx:134「上次房间」。
+   与 .card.on（3px 主题色环，表示「当前选中」）区分：这个是「值得注意但不是选中」。 */
+.card.hi { border-color: var(--mc); box-shadow: var(--sh-card), 0 0 0 1px var(--mc-tint); }
+
+/* —— 房间码输入框 ——
+   用在：Lobby.tsx:118。等宽 + 大字距，让 6 位数字好读好核对。 */
+.code-input { font-family: var(--f-mono); text-align: center;
+  letter-spacing: .2em; font-weight: 700; }
+
+/* —— 分段控件的禁用态 ——
+   用在：Lobby.tsx:220,239,258,277（connecting 期间 disabled）。
+   对照 .btn-p:disabled（第 7 节）。没有这条时禁用与可用**看起来一模一样**，
+   玩家会反复点。 */
+.seg button:disabled { opacity: .45; cursor: not-allowed; }
+.seg button:disabled:hover { color: inherit; border-color: transparent; }
+
+/* —— 派对玩家行（等待室）——
+   用在：WaitingRoom.tsx 的玩家列表。
+   ⚠️ 这里曾经写成 .pc / .pci / .txt —— 那是**错的**。稿子 index-v12-modes.html:600-617
+      确实定义了一组 .pc CSS，但它在**整份稿子里没有任何 HTML 调用点**
+      （grep 'class="pc' → 0 命中），是稿子自己的孤儿规则。
+      稿子等待室真正渲染的是 .prow 家族（modes:408-431 定义，HTML 见 modes:1588-1596）。
+      所以按 .prow 重写，只保留真正在用的成员，不搬 .crt / .ring-badge 等无调用点的。 */
+.avatar { flex: 0 0 auto; position: relative; width: 42px; height: 42px; border-radius: 13px;
+  display: flex; align-items: center; justify-content: center; font-size: 20px; overflow: visible;
+  background: var(--panel-2);
+  background: radial-gradient(130% 120% at 50% 16%, var(--mc-tint), transparent 66%), var(--panel-2);
+  border: 1px solid var(--line);
+  border-color: color-mix(in srgb, var(--mc) 30%, var(--line));
+  box-shadow: inset 0 1px 5px color-mix(in srgb, var(--mc) 12%, transparent); }
+.avatar.off { filter: grayscale(1) opacity(.55); }
+
+.avatar-mini { width: 32px; height: 32px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.avatar-mini.off { filter: grayscale(1) opacity(.55); }
+
+.prow { display: flex; align-items: center; gap: 12px; padding: 9px 12px; margin-bottom: 8px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2);
+  transition: background-color .3s, border-color .3s; }
+.prow.you { border-color: var(--line);
+  border-color: color-mix(in srgb, var(--mc) 40%, var(--line));
+  background: linear-gradient(180deg, var(--mc-tint), var(--panel-2)); }
+.prow .pname { font-size: 13px; font-weight: 700; color: var(--text); letter-spacing: .02em; }
+.prow .pname .tag { font-family: var(--f-en); font-size: 9px; font-weight: 700;
+  margin-left: 6px; padding: 2px 7px; border-radius: 999px; letter-spacing: .08em; vertical-align: 1px; }
+.prow .pname .tag.host { color: var(--warn); background: var(--warn-soft);
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+/* 稿子还有 .tag.me（「你」身份标）与 .seat-empty（空位占位行），两者都需要稿子里
+   没有、项目里也不存在的 i18n 键（party.you / party.emptySeat）。本轮 i18n 冻结，
+   不加新键，所以两者的 CSS 一并收掉 —— 宁可少画，也不要留一批没有调用点的死类。
+   当前玩家改用 .prow.you 的高亮边框+底色来标识（不需要文案）。 */
+.prow .pmeta { font-size: 11px; color: var(--text-3); margin-top: 2px; }
+.prow .pstate { margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.prow .st-ready { color: var(--ok); }
+.prow .st-not   { color: var(--text-3); }
+.prow .st-off   { color: var(--no); }
+.prow .st-busy  { color: var(--warn); }
+.prow .st-lock  { color: var(--mc); }
+.prow .pstate .pill { padding: 3px 10px; border-radius: 999px;
+  border: 1px solid currentColor; background: transparent; }
+.prow .pstate .pill.on { background: var(--ok-soft); color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 34%, transparent); }
+.prow .kick-x { width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: var(--text-3);
+  font-size: 12px; line-height: 1; transition: all .18s; }
+.prow .kick-x:hover { color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 36%, transparent); background: var(--danger-soft); }
+
+/* .prow .pstate .pill.on 见上；.prow 的行内色只上在状态文字上，行本身不染色。 */
+
+/* （.pcard 紧凑状态卡已删除：它在**任何一份稿子里都不存在**，且 src 全树零调用点。
+     PlayerCards 改用下面稿子真正在用的 .live-list。不要因为「看着像有用」再把它加回来。） */
+
+/* —— 实时状态列（局内玩家状态）——
+   用在：PlayerCards.tsx（/party 局内 + 每回合结束后）。
+   稿子：CSS index-v12-modes.html:618-624，HTML 用法见 modes:1714-1722。
+   四态 .lock（已猜出）/ .busy（猜测中）/ .out（耗尽）/ .off（断线），
+   颜色只上在 .st 上，行本身不上色。 */
+.live-list { display: flex; flex-direction: column; gap: 7px; }
+.live { display: flex; align-items: center; gap: 9px; padding: 7px 10px;
+  border: 1px solid transparent; border-radius: var(--r-md); font-size: 11.5px; }
+.live .ln { min-width: 0; font-weight: 600; color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live .st { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.live.lock .st { color: var(--ok); }
+.live.busy .st { color: var(--warn); }
+.live.out  .st,
+.live.off  .st { color: var(--no); }
+
+/* —— 排名行 ——
+   用在：RoundReveal.tsx:55,90、PartyEnd.tsx:62（现用 .kv，丢了前三名描边/高亮/分数主题色）。
+   稿子 index-v12-modes.html:628-646。名次色只用在前三名，其余保持 --text-3 ——
+   整列都上色会让「第 7 名」看起来和「第 1 名」一样重要。 */
+.rk { display: flex; align-items: center; gap: 12px; padding: 9px 13px; margin-bottom: 7px;
+  border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel-2); }
+.rk .place { flex: 0 0 26px; text-align: center;
+  font-family: var(--f-en); font-weight: 800; font-size: 16px;
+  font-variant-numeric: tabular-nums; color: var(--text-3); }
+.rk .place.gold   { color: var(--warn); }
+.rk .place.silver { color: var(--text-3); }
+.rk .place.bronze { color: #c07a3b; }
+.rk .rk-name { min-width: 0; font-weight: 700; font-size: 13px; color: var(--text); }
+.rk .rk-sub { margin-top: 1px; font-size: 10.5px; color: var(--text-3); }
+.rk .rk-pt { margin-left: auto; font-family: var(--f-en); font-weight: 700; font-size: 16px; color: var(--mc); }
+.rk .rk-pt small { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--text-3); }
+.rk .rk-null { margin-left: auto; font-size: 11px; color: var(--text-3); }
+.rk-medal { font-size: 1.2rem; line-height: 1; }
+/* 前三名的描边用「向令牌混色」而不是写死色 —— 静态回退先给 line-strong，
+   支持 color-mix 时再换成带色调的描边。 */
+.rk.top3 { border-color: var(--line-strong); }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .rk.top1 { border-color: color-mix(in srgb, var(--warn) 44%, var(--line));
+    background: linear-gradient(180deg, var(--warn-soft), var(--panel-2));
+    box-shadow: 0 8px 22px -16px var(--warn); }
+  .rk.top2 { border-color: color-mix(in srgb, var(--no) 40%, var(--line)); }
+  .rk.top3 { border-color: color-mix(in srgb, var(--warn) 34%, var(--line)); }
+}
+/* ⚠️ 稿子只有 light / dark 两套，这里必须展开到暗色主题 blast ——
+   漏掉就会在暗色下退回浅色铜色。
+   （原先还要再展开一份给酒红主题，该主题已删除。） */
+html[data-theme="blast"] .rk .place.bronze { color: #d69a63; }
+
+/* —— 冠军卡 ——
+   用在：PartyEnd.tsx:42（现用 .card，丢了 accent 描边、径向渐变底与奖杯动效）。 */
+.champ-card { position: relative; overflow: hidden; width: min(620px, 100%);
+  padding: 34px 34px 30px; display: flex; flex-direction: column; align-items: center;
+  gap: 8px; text-align: center;
+  border: 1px solid var(--mc); border-radius: var(--r-lg);
+  background: var(--panel-1); box-shadow: var(--sh-pop); }
+.champ-card::after { content: ''; position: absolute; top: -70px; left: 50%; width: 360px; height: 200px;
+  transform: translateX(-50%); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse, var(--mc-tint), transparent 70%); }
+.champ-tro { position: relative; font-size: 58px; filter: drop-shadow(0 8px 18px var(--mc-soft));
+  animation: champ-pop .6s cubic-bezier(.22, 1.6, .4, 1) both; }
+@keyframes champ-pop {
+  from { opacity: 0; transform: scale(.3) rotate(-12deg); }
+  to   { opacity: 1; transform: none; }
+}
+.champ-name { position: relative; font-size: 30px; font-weight: 800; letter-spacing: .08em; }
+.champ-name .mc { color: var(--mc); }
+.champ-tags { position: relative; display: flex; flex-wrap: wrap; gap: 9px; justify-content: center; }
+@supports (color: color-mix(in srgb, red, blue)) {
+  .champ-card { border-color: color-mix(in srgb, var(--mc) 42%, var(--line));
+    background: radial-gradient(130% 110% at 50% -20%, var(--mc-tint), transparent 60%), var(--panel-1);
+    box-shadow: var(--sh-pop), 0 0 0 1px color-mix(in srgb, var(--mc) 14%, transparent); }
+}
+
+/* —— 零散变体 —— */
+
+/* 答案框强调态。用在：RoundReveal.tsx:37 —— 答案揭晓是这一屏的主角，
+   默认 .ansbox（panel-2 + line 描边）会把它压成一块普通信息框。 */
+.ansbox.hi { border-color: var(--mc); background: var(--mc-tint); }
+
+/* 提示文字加粗档。用在：PartyGame.tsx:93,100（原 font-weight:700）。 */
+.formmsg.bold { font-weight: 700; }
+
+/* 键值行的强调态（首个/前三行加粗）。用在：RoundReveal.tsx:92、PartyEnd.tsx:66。 */
+.kv.top { font-weight: 700; }
+
+/* 单行元信息。用在：WaitingRoom.tsx:166（现退到 .cfg-hint，字号偏小）。
+   与 .sec-note 的区别：.sec-note 自带 margin-top，塞进紧排的卡片会打乱间距。 */
+.meta-line { font-size: .8rem; color: var(--text-3); line-height: 1.6; }
+
+/* 行内主文本色。用于「在次级文本里挑出一小段变主色」。 */
+.tx-strong { color: var(--text); font-weight: 600; }
+
+/* —— 模式强调色：允许挂在页面根上 ——
+   ⚠️ v12.css:43,47 写的是 html[data-mode="multi"|"party"]，但全站**没有任何地方**
+      设置过 data-mode（grep 零命中）。结果 --mc 恒等于 --col-single 青绿，
+      多人页与派对页的 .btn-p / .seg / .code-big / .rk-pt 全是青绿，
+      而不是稿子里的多人蓝 #4056d4 / 派对紫 #8b63e0。
+
+   这里改成允许挂在本页根元素（.page）上 —— 改属性不用动 JS，也不必让 layout
+   知道当前路由（静态导出下拿不到 pathname）。
+
+   ⚠️ 必须**同时**重绑 --mc-soft / --mc-tint：它们声明在 html[data-ui="v12"] 上，
+      而自定义属性在**声明它的那个元素**上求值 —— 在 .page 上改 --mc，
+      html 上的 --mc-soft 仍然按 html 自己的 --mc 算好并冻结，传不下来。
+      （这个坑本会话已经踩过三次，v12.css:51 与 §18 .view-daily 都记着。） */
+html[data-ui="v12"] .page[data-mode="multi"],
+html[data-ui="v12"] .page[data-mode="party"] {
+  --mc: var(--col-multi);
+  --mc-soft: var(--col-multi);
+  --mc-tint: var(--panel-2);
+}
+html[data-ui="v12"] .page[data-mode="party"] {
+  --mc: var(--col-party);
+  --mc-soft: var(--col-party);
+}
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .page[data-mode="multi"] {
+    --mc-soft: color-mix(in srgb, var(--col-multi) 14%, transparent);
+    --mc-tint: color-mix(in srgb, var(--col-multi) 6%, var(--card));
+  }
+  html[data-ui="v12"] .page[data-mode="party"] {
+    --mc-soft: color-mix(in srgb, var(--col-party) 14%, transparent);
+    --mc-tint: color-mix(in srgb, var(--col-party) 6%, var(--card));
+  }
+}

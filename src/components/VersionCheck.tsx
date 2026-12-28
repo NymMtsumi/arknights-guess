@@ -27,11 +27,14 @@ export function VersionCheck() {
     async function check() {
       if (document.hidden || pending) return;
       pending = new AbortController();
-      const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(10_000)]);
+      const controller = pending;
+      const { signal } = controller;
+      const timeout = setTimeout(() => controller.abort(), 10_000);
       const [site, api] = await Promise.all([
         readVersion('/build.json', signal),
         readVersion(getServerUrl() + '/api/version', signal),
       ]);
+      clearTimeout(timeout);
       pending = undefined;
       if (signal.aborted) return;
       if (site && (site.commit !== process.env.NEXT_PUBLIC_RELEASE ||
@@ -56,8 +59,7 @@ export function VersionCheck() {
   return (
     <>
       {mounted && isPreview() && (
-        <div role="status" className="text-center text-sm py-1 relative z-10"
-          style={{ background: 'var(--primary-soft)', color: 'var(--primary-strong)' }}>
+        <div role="status" className="preview-notice">
           {t('app.preview')}
         </div>
       )}

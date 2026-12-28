@@ -215,6 +215,23 @@ async function main() {
     const syncBad = await api('/api/sync', { method: 'POST', body: { player_key: 'p_smoke_guest', games: [{ mode: 'daily', timestamp: new Date(ts0 + 5000).toISOString(), targetName: '陈', won: true, guessCount: 1 }] }, token: syncToken, ip: nextIp() });
     check('daily 仍被拒绝（results 标 bad，不进经典榜）', syncBad.data?.results?.[0] === 'bad' && syncBad.data?.synced === 0, `results=${JSON.stringify(syncBad.data?.results)}`);
 
+    // 断网可能恰好发生在服务端提交后。以相同内容重试应得到原存档 id。
+    for (const mode of ['multi', 'custom']) {
+      const match = {
+        mode, timestamp: new Date(ts0 + 8000).toISOString(), won: false, guessCount: 2,
+        targetName: '同期对手', difficulty: 'hard', source: 'guest-history',
+        multiData: { bestOf: 3, myScore: 0, opponentScore: 2, opponentName: '同期对手',
+          rounds: [{ won: false, guessCount: 2 }], attributes: ['race', 'class', 'artist'] },
+      };
+      const post = body => api('/api/save-game', { method: 'POST', body, token: syncToken, ip: nextIp() });
+      const original = await post(match);
+      const retry = await post(match);
+      const other = await post({ ...match, multiData: { ...match.multiData, bestOf: 5 } });
+      check(mode + ' 迁移收到重复提交只写一次', original.data?.saved && retry.data?.duplicate &&
+        original.data.id === retry.data.id);
+      check(mode + ' 同一时间不同赛制独立计数', other.data?.saved && original.data?.id !== other.data.id);
+    }
+
     // ── CSRF 门 ──
     // token cookie 是 SameSite=None（前端 www.* / API ws.* 跨站，必须如此），
     // 浏览器会自动把它带在任何跨站请求上。下面两条就是攻击者能构造的形态。

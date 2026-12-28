@@ -95,7 +95,7 @@ async function main() {
 
     // 自定义房 + 15 次上限：一轮里猜不错就不会提前结束回合
     A.emit('create_room', {
-      playerName: '重连甲', difficulty: 'easy', bestOf: 5, maxGuesses: 15, attributes: ALL_KEYS,
+      playerName: '重连甲', difficulty: 'easy', bestOf: 7, maxGuesses: 15, attributes: ALL_KEYS,
     });
     await waitFor(() => aBuf.room_created.length >= 1, { desc: 'room_created' });
     const code = aBuf.room_created[0].code;
@@ -103,6 +103,7 @@ async function main() {
     B.emit('join_room', { code, playerName: '重连乙' });
     await waitFor(() => bBuf.round_start.length >= 1, { desc: 'B round_start' });
 
+    check('加入方开局时使用房主选择的 BO7', bBuf.round_start[0].bestOf === 7);
     // 从简单题库外选两名干员，避免随机猜中导致重连测试提前结束。
     const misses = chars.filter(c => c.popularity !== 'hot' && c.rarity < 6);
     if (misses.length < 2) throw new Error('简单题库外不足两名干员');

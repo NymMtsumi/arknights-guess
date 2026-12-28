@@ -1,6 +1,6 @@
 # 明日方舟 · 干员猜谜
 
-[在线游玩](https://www.arknights-guess.online) · [本地运行](#本地运行) · [测试](#测试) · [更新数据](#更新数据)
+[在线游玩](https://www.arknights-guess.online) · [本地运行](#本地运行) · [测试](#测试) · [更新数据](#更新数据) · [发布与备份](docs/operations.md)
 
 输入一名干员，观察职业、阵营、星级等属性的反馈，用下一次猜测缩小范围。猜干员最多有 8 次机会，猜敌方单位有 15 次。想换个思路，可以在海龟汤里先问「是近卫吗？」再点名。
 
@@ -8,7 +8,8 @@
 
 | 页面 | 玩法 |
 | --- | --- |
-| [经典模式](https://www.arknights-guess.online/game) | 猜干员或敌方单位。敌方模式在浏览器内运行，没有独立的服务端排行榜。 |
+| [经典模式](https://www.arknights-guess.online/game) | 选择干员题库和难度，也可自定义要比较的属性。自定义局不计入战绩。 |
+| [敌方猜谜](https://www.arknights-guess.online/enemy) | 猜敌方单位，题库只在进入此页时加载。仅在浏览器内运行。 |
 | [每日挑战](https://www.arknights-guess.online/daily) | 全站共享当天的干员，每天一次，UTC 零点（北京时间 08:00）换题。 |
 | [海龟汤](https://www.arknights-guess.online/turtle) | 选属性提问或直接猜名字，两种操作共用次数。 |
 | [人机对战](https://www.arknights-guess.online/bot) | 从四档难度中选一档，和根据公开反馈推理的对手比赛。 |
@@ -33,7 +34,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 | 文件 | 本地设置 | 何时生效 |
 | --- | --- | --- |
 | `.env.local` | `NEXT_PUBLIC_WS_URL=http://localhost:3001` | Next.js 启动或构建时读取。HTTP 和 Socket.IO 共用这个地址。 |
-| `.env` | `JWT_SECRET`、`SITE_URL`、`ALLOWED_ORIGINS` | 后端启动时读取，已有进程环境变量优先。默认数据库是根目录的 `data.db`。 |
+| `.env` | `JWT_SECRET`、`SITE_URL`、`ALLOWED_ORIGINS`、`DB_PATH` | 后端启动时读取，进程环境变量优先。本地示例用 `DB_PATH=./data.db` 创建独立开发库。 |
 
 本地试玩无需邮件服务。要验证注册和找回密码流程，请填写 SMTP 配置。只在可以公开的前端变量上使用 `NEXT_PUBLIC_` 前缀。
 
@@ -51,7 +52,7 @@ npm run server
 npm run dev
 ```
 
-访问 [localhost:3000](http://localhost:3000)。如果改了前端端口，同时更新 `SITE_URL` 和 `ALLOWED_ORIGINS`。本地联调请显式配置后端地址，避免多人模式使用线上回退地址。
+访问 [localhost:3000](http://localhost:3000)。如果改了前端端口，同时更新 `SITE_URL` 和 `ALLOWED_ORIGINS`。本地页面默认连接 `localhost:3001`。更改后端端口时，同步修改 `.env.local`。
 
 ### 3. 预览静态站点
 
@@ -63,9 +64,14 @@ npm run dev
 | --- | --- |
 | [src/app](src/app)、[src/components](src/components) | Next.js App Router 页面、样式和 React 组件 |
 | [src/lib](src/lib)、[src/stores](src/stores)、[src/hooks](src/hooks) | 玩法引擎、Zustand 状态、房间和连接管理 |
+| [src/lib/stats](src/lib/stats) | 本地战绩、迁移确认、历史去重、服务端同步 |
+| [src/app/styles](src/app/styles) | 按功能拆分的样式。`globals.css` 和 `v12-components.css` 控制导入顺序 |
+| [shared/game-rules.js](shared/game-rules.js) | 定时、人数、猜测次数与属性顺序等前后端共用常量 |
 | [src/messages](src/messages)、[public/icons](public/icons) | 中英文文案和静态插画，见[资源维护说明](docs/assets.md) |
 | [server/index.js](server/index.js)、[server/db.js](server/db.js) | Node.js HTTP 入口、SQLite 初始化与迁移 |
 | [server/routes](server/routes)、[server/socket](server/socket) | 账号、成绩、管理接口及 Socket.IO 实时对战 |
+| [server/database](server/database)、[server/services](server/services) | 排行榜查询和索引、服务就绪检查、预览权限与重启保护 |
+| [server/preview](server/preview)、[scripts/ops](scripts/ops) | 隔离预览服务，部署检查、备份与恢复演练 |
 | [scripts/data](scripts/data)、[scripts/checks](scripts/checks) | 数据生成与同步、跨端一致性检查 |
 | [tests](tests) | 逻辑测试、API 和 Socket.IO 集成测试、Playwright 浏览器测试 |
 | [.github/workflows](.github/workflows) | 自动同步数据、审查和部署工作流 |
@@ -74,7 +80,10 @@ npm run dev
 
 ```sh
 npm run check       # TypeScript、干员数据、样式、翻译、属性顺序和人机隔离检查
-npm run lint        # ESLint
+npm run lint -- --max-warnings=0
+npm run check:contrast
+npm run check:sort
+npm run db:plan     # 只在内存中比较合成数据的排行榜结果与执行计划
 ```
 
 全量冒烟测试需要 Bash 和 Playwright Chromium。Windows 可在 Git Bash 中执行。
@@ -85,6 +94,8 @@ npm run smoke:all
 ```
 
 冒烟测试会启动临时后端，使用独立测试库，构建一次前端，再运行浏览器用例。默认测试前端端口为 3100，后端为 3101，部分用例还使用相邻端口。**测试会替换 `out/`**，恢复普通本地预览前请重新执行 `npm run build`。
+
+登录同步的失败重试可用 `node --test tests/history-test.mjs` 离线验证。Linux 下执行 `bash tests/deploy-rehearsal.sh` 可在临时仓库模拟发布、阻断和回滚。
 
 只改了部分功能时，可运行 `npm run smoke:auth`、`npm run smoke:bot-engine` 或 `npm run smoke:multi-reconnect`。单独运行浏览器用例前，需要先构建指向测试后端的前端。完整命令见 [package.json](package.json) 和 [smoke-all.sh](scripts/smoke-all.sh)。
 
@@ -104,9 +115,11 @@ npm run data:check
 
 ## 发布与数据安全
 
-前端静态站点由 Cloudflare Pages 构建。后端由 [部署工作流](.github/workflows/deploy.yml)执行冒烟和静态检查，当 `server/`、根目录的 `package.json` 或 `package-lock.json` 发生变更时触发 VPS 部署。两端独立发布，变更请求字段或对战协议时需兼容正在运行的版本。
+Cloudflare Pages 构建静态页面。分支预览站的 HTTP、轮询和 WebSocket 都使用 `/preview` 下的独立游客服务，数据保存在内存中，服务重启后清空。预览站关闭账号、真实邮件、管理与部署接口。
 
-本地开发请使用独立数据库。不要提交环境文件、SQLite 数据库及其 WAL 文件、备份或内部交接资料。
+[部署工作流](.github/workflows/deploy.yml)检查分支推送和拉取请求。`main` 的全部检查通过后，工作流比对在线后端版本，只有服务端、共享规则、运行依赖或相关运维脚本变化才发布后端。前后端独立发布，接口变更需要兼容旧客户端。验收以公网实际返回的构建版本、数据摘要和 WebSocket 握手为准。
+
+运行 `npm run health` 或 `npm run health -- --preview` 检查线上服务。备份、恢复验证、预览安装与回滚流程见[运维说明](docs/operations.md)。本地开发使用独立数据库。请勿提交密钥、玩家数据、数据库文件、备份或内部交接资料。
 
 ## 来源与许可
 

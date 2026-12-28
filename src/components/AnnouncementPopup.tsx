@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import DOMPurify from 'dompurify';
 import { apiCall } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
@@ -73,9 +74,10 @@ export function AnnouncementPopup() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     try {
-      const data = await apiCall('/api/announcements');
+      const data = await apiCall('/api/announcements', { signal });
+      if (signal.aborted) return;
       const { ok, ids } = readDismissed();
 
       if (!ok) {
@@ -91,15 +93,14 @@ export function AnnouncementPopup() {
       setAllPopupIds(active.map(a => a.id));
       setPopups(active.slice(0, 3)); // 最多同时展示3个弹窗
     } catch {
+      if (signal.aborted) return;
       // API 不可用时静默失败
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useRefresh(request);
 
   /**
    * 清空整块弹窗 UI，并把队列里**全部** id 记为已读。

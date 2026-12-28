@@ -1,0 +1,273 @@
+/* ============================================
+   18. 公开页词汇表 —— 由 pages / auth / game 三份稿补齐
+   ============================================
+   这一节是「铺剩下 8 个页面」时按实际缺口补的，来源逐条标了稿子行号。
+
+   ⚠️ **主题映射**：稿子是 light/dark 两套，线上是 light/blast 两套。
+      凡稿子写 html[data-theme="dark"] 的，这里一律落到 blast。
+      将来若再加暗色主题，务必记得在这个「展开点」补上它 —— 漏掉的表现是
+      那一档在新主题下退化成浅色值（暗色主题是「部分覆盖」，
+      没写的令牌会回退到 :root 的浅色），而且不报任何错。
+      （已删除的酒红主题 blast-wine 当初就是靠这条规矩展开进来的。） */
+
+/* —— 按钮行 —— pages.html:318 —— */
+.bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
+.bar-actions .grow { margin-left: auto; }
+
+/* —— 分段控件：排行榜模式 / 登录注册切换 —— pages.html:216 —— */
+.seg { display: inline-flex; gap: 4px; padding: 4px; background: var(--panel-2);
+  border: 1px solid var(--line); border-radius: 999px; flex-wrap: wrap; }
+.seg button { padding: 7px 16px; border-radius: 999px; border: 1px solid transparent; background: transparent;
+  cursor: pointer; font-family: var(--f-cn); font-size: 12.5px; font-weight: 600; color: var(--text-2);
+  transition: all .18s; }
+.seg button:hover { color: var(--text); }
+.seg button.on { background: var(--mc-tint); color: var(--mc);
+  border-color: var(--mc-soft);
+  border-color: color-mix(in srgb, var(--mc) 40%, transparent); }
+.seg button .u { font-family: var(--f-en); font-weight: 700; font-size: 11px; margin-left: 2px; opacity: .85; }
+
+/* —— 配置行（个人中心 / 排行榜筛选）—— pages.html:225 ——
+   ⚠️ .cfg-lb 在第 15 节是**块级纵向标签**（导入干员的 8 个字段靠它）。
+      这里绝不能直接重定义 .cfg-lb 的 flex/字号，否则那 8 个纵向标签会被拍成横排。
+      只给 .cfg-row 的直接子标签加横向形态。 */
+.cfg-row { display: flex; align-items: center; gap: 18px; padding: 13px 2px;
+  border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
+.cfg-row:last-child { border-bottom: none; }
+.cfg-row > .cfg-lb { flex: 0 0 108px; margin-bottom: 0; font-size: 13px; font-weight: 700;
+  color: var(--text-2); letter-spacing: .02em; }
+.cfg-row > .cfg-lb small { display: block; margin-top: 3px; font-family: var(--f-en); font-size: 8.5px;
+  font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
+.cfg-ct { flex: 1; min-width: 220px; display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.cfg-hint { font-size: 11px; color: var(--text-3); }
+
+/* —— 难度 chip —— pages.html:233 —— */
+.tchip { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel-2); color: var(--text-2);
+  font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .18s; user-select: none; }
+.tchip:hover { border-color: var(--line-strong); }
+.tchip .box { width: 13px; height: 13px; border-radius: 4px; border: 1px solid var(--line-strong);
+  display: inline-flex; align-items: center; justify-content: center; font-size: 9px; color: #fff;
+  background: transparent; transition: all .18s; }
+.tchip.on { color: var(--mc); background: var(--mc-tint);
+  border-color: var(--mc-soft);
+  border-color: color-mix(in srgb, var(--mc) 46%, transparent); }
+.tchip.on .box { background: var(--mc); border-color: var(--mc); box-shadow: 0 0 8px var(--mc-soft); }
+/* ⚠️ `.off` 是**共用类、两处含义不同**，改这条规则会同时改到两个玩法：
+ *    - `AttrChips.tsx:70`（自建房词条）——「这一项没选」，点了会**选中**；
+ *    - `QuestionPicker.tsx:134`（海龟汤取值）——「这个取值问过了」，**仍然可点**，只是变暗。
+ *    后者的语义由 `tests/turtle-smoke.mjs` 当作契约钉住（问过的 chip 仍是 `.tchip` 且仍可点）。
+ *    所以这里**只描述视觉**（半透明），不要加 `pointer-events: none` / `cursor: default`
+ *    —— 那会把海龟汤的「提示」变成「拦截」，而该玩法明确要的是提示（见 QuestionPicker
+ *    文件头「我们比弗一把多做的一条」）。要区分两义请另开一个类，不要改这条。 */
+.tchip.off { opacity: .5; }
+
+/* —— 元信息药丸 —— pages.html:245 —— */
+.meta-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mchip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  font-size: 12px; font-weight: 600; color: var(--text-2); }
+.mchip b { color: var(--mc); font-family: var(--f-en); font-weight: 700; }
+.mchip .sm { font-size: 10px; color: var(--text-3); }
+.mchip.mc { color: var(--mc); background: var(--mc-tint); border-color: var(--mc-soft); }
+
+/* —— 键值行（个人中心）—— pages.html:639 ——
+   用行而不是表格：这是键值对，不是数据集。表格语义会让人以为能排序/分页。 */
+.kv { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 11px 2px; border-bottom: 1px solid var(--line); }
+.kv:last-child { border-bottom: none; }
+.kv .lb { font-size: 12.5px; color: var(--text-3); }
+.kv .vl { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); }
+
+/* —— 首字母头像 + 昵称块 —— pages.html:644 —— */
+.prof { display: flex; align-items: center; gap: 16px; }
+.ava { width: 72px; height: 72px; flex: 0 0 auto; display: grid; place-items: center;
+  border-radius: 50%; font-family: var(--f-en); font-size: 27px; font-weight: 800;
+  color: var(--mc); background: var(--mc-tint); border: 1px solid var(--mc-soft); }
+.prof .nm { font-size: 19px; font-weight: 800; letter-spacing: .01em; }
+.prof .id { display: flex; align-items: center; gap: 7px; margin-top: 5px;
+  font-family: var(--f-mono); font-size: 11.5px; color: var(--text-3); }
+
+/* —— 每日成绩判定块 —— pages.html:656 ——
+   结果要一眼看到，所以不藏在表格行里。浅底/描边从 --ok/--danger 派生（同第 1 节的策略）。 */
+.verdict { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: var(--r-md);
+  background: var(--ok-soft); border: 1px solid var(--ok-line); }
+.verdict.no { background: var(--danger-soft); border-color: var(--danger-line); }
+.verdict .vi { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center;
+  border-radius: 50%; font-family: var(--f-en); font-size: 16px; font-weight: 800; }
+.verdict .vt { font-size: 15px; font-weight: 800; color: var(--ok); }
+.verdict.no .vt { color: var(--danger); }
+.verdict .vs { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
+
+/* —— 答案 —— pages.html:665 ——
+   这一屏唯一的重点，所以用大字排。 */
+.ansbox { display: flex; align-items: baseline; gap: 12px; margin-top: 13px; padding: 14px 16px;
+  border-radius: var(--r-md); background: var(--panel-2); border: 1px solid var(--line); }
+.ansbox .al { font-size: 11.5px; color: var(--text-3); }
+.ansbox .av2 { font-size: 23px; font-weight: 800; letter-spacing: .02em; }
+.ansbox .ae { font-family: var(--f-en); font-size: 12px; color: var(--text-3); letter-spacing: .06em; }
+
+/* —— 距下次重置的倒计时 —— pages.html:676 ——
+   ⚠️ 不要套派对稿的 .cd-zone（圆环倒数）：那是「几秒后开局」，这里是「还有多久重置」，
+      两者读法不同（倒数 vs 计时），长得一样会误导。 */
+.reset { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px;
+  border-radius: var(--r-md); background: var(--panel-2); border: 1px solid var(--line); }
+.reset .rl { font-size: 11.5px; color: var(--text-3); }
+.reset .rt2 { margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
+.reset .rv { margin-left: auto; font-family: var(--f-mono); font-size: 24px; font-weight: 700;
+  letter-spacing: .02em; color: var(--mc); font-variant-numeric: tabular-nums; }
+
+/* —— 排行榜名次 —— pages.html:683 ——
+   前三名不只靠颜色区分（圆形 → 方形）。只给颜色，色觉障碍用户读不出排序。 */
+.rk-n { display: inline-grid; place-items: center; width: 24px; height: 24px;
+  font-family: var(--f-en); font-size: 11.5px; font-weight: 800;
+  border-radius: var(--r-sm); color: var(--text-3); background: var(--panel-3); }
+.rk-n.top { border-radius: 50%; color: var(--primary-ink); background: var(--mc); }
+
+/* —— 表单提示条（认证弹窗 / 重置页）—— auth.html:635 —— */
+.formmsg { display: flex; gap: 8px; margin-top: 12px; padding: 9px 12px;
+  border-radius: var(--r-sm); font-size: 11.5px; line-height: 1.6; border: 1px solid transparent; }
+.formmsg.ok  { color: var(--ok);     background: var(--ok-soft);     border-color: var(--ok-line); }
+.formmsg.err { color: var(--danger); background: var(--danger-soft); border-color: var(--danger-line); }
+/* 稿子里没有 warn 这一档，是线上「邮箱未验证」那条黄条要的。照 ok/err 的成例补。 */
+.formmsg.warn { color: var(--warn); background: var(--warn-soft); border-color: var(--warn-line); }
+
+/* —— 文字链 —— 5 份稿子都只有 .fld .lnk 的局部定义（auth.html:632），没有基础规则 —— */
+.lnk { color: var(--mc); background: none; border: none; padding: 0; cursor: pointer;
+  font-family: var(--f-cn); font-size: 12.5px; text-decoration: none; transition: opacity .16s; }
+.lnk:hover { opacity: .78; text-decoration: underline; }
+
+/* —— 猜表 —— game.html:371-392 ——
+   源稿的 .guess-table 是**居中单元格**的猜测表，与承载左对齐记录的 .tbl 是两种东西。 */
+.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border-radius: var(--r-md); border: 1px solid var(--line); }
+.guess-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
+.guess-table th { padding: 10px 7px; text-align: center; color: var(--text-3); font-weight: 500;
+  font-size: 11.5px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--panel-2); }
+.guess-table th.zh { letter-spacing: .12em; }
+.guess-table th.en { font-family: var(--f-en); font-size: 9.5px; font-weight: 700;
+  letter-spacing: .14em; text-transform: uppercase; }
+.guess-table th:first-child { border-top-left-radius: var(--r-md); }
+.guess-table th:last-child { border-top-right-radius: var(--r-md); }
+.guess-table td { padding: 4px; text-align: center; }
+.guess-table .gcell { display: flex; align-items: center; justify-content: center;
+  min-height: 40px; border-radius: 8px; font-family: var(--f-cn); font-weight: 600; font-size: 12px;
+  letter-spacing: .02em; animation: cell-pop .3s cubic-bezier(.2, .72, .25, 1) backwards; }
+.guess-table .gcell.num { font-family: var(--f-en); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* ⚠️ 三态的字色必须**跟着各自主题的底色走**，一套字色吃不了两个主题。
+   实测对比度（WCAG，sRGB 相对亮度），每格「底色 + 字色 = 比值」：
+     浅色 .warn  #ad5f00 + #3a2c0c = 2.85:1  ❌ 线上比稿子还差
+     浅色 .no    #a4b3b4 + #fff    = 2.17:1  ❌ 全表出现频率最高的一格
+     暗色 .ok    #51d795 + #fff    = 1.83:1  ❌ 白字几乎看不见
+     暗色 .no    #5d7277 + rgba(0,0,0,.55) = 2.55:1 ❌ 比白字还差
+   ── 根因 ──
+   .warn 这一格是**实心格**：稿子 index-v12-game.html 里 --warn 是亮橙 #df9a26，
+   配深字 #3a2c0c 得 5.69:1，成立。线上把 --warn 别名到了 --warning #ad5f00
+   （**深**焦橙，为了让 .bdg-warn 那种「浅底 + 深字」的徽标达标），
+   却把稿子的深字原样留着 → 深压深。
+   .no 则是深浅两个主题各翻错了一次：浅色亮灰底配白字，暗色暗灰底配黑字。
+   ── 修法 ──
+   字色与**自身底色**反向：亮底配深字、暗底配亮字。逐格核过：
+     浅色 .ok 5.38(不变) / .warn 4.76 / .no 5.22
+     暗色 .ok 7.34 / .warn 8.54(不变) / .no 5.07
+   ⚠️ 不动 --warn / --no 令牌本身：它们同时喂给 .bdg-*（浅底 + 深字用法）、
+      .opp-dot（无文字）、.once/.formmsg，在那里当前取值是对的。
+      动令牌会把已经修好的徽标再弄坏 —— 病灶在「格子把令牌当实心底用」，
+      所以要修的是格子。 */
+.gcell.ok   { background: var(--ok);   color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.gcell.warn { background: var(--warn); color: #fff; }
+.gcell.no   { background: var(--no);   color: #333c3e; }
+.gcell.name { background: var(--panel-3); color: var(--text); font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--line); }
+/* 暗色：--ok/--warn 变成亮色 → 翻深字；--no 变成暗灰 → 翻亮字 */
+html[data-theme="blast"] .gcell.warn { color: #2c2103; }
+html[data-theme="blast"] .gcell.ok { color: #0b3624; }
+html[data-theme="blast"] .gcell.no { color: #fff; }
+@keyframes cell-pop { from { opacity: 0; transform: scale(.72) } to { opacity: 1; transform: scale(1) } }
+
+/* ⚠️ 真实对局最多 10 列（干员）/ 12 列（敌方），源稿的 6 列宽度不够 ——
+   不抬 min-width 的话单元格会被挤成竖排文字。滚动交给 .table-wrap。 */
+.guess-table.op { min-width: 860px; }
+.guess-table.enemy { min-width: 1000px; }
+.guess-table.enemy th { padding: 9px 5px; font-size: 11px; letter-spacing: .04em; }
+.guess-table.enemy td { padding: 3px; }
+.guess-table.enemy .gcell { min-height: 34px; font-size: 11px; border-radius: 6px; }
+
+/* 图例：颜色的含义必须在盘面旁边自带说明，不能只靠规则弹窗 */
+.legend { display: flex; gap: 18px; align-items: center; margin-bottom: 11px;
+  font-size: 11.5px; color: var(--text-3); flex-wrap: wrap; }
+.legend .cell { width: 14px; height: 14px; border-radius: 4px; display: inline-block;
+  vertical-align: -3px; margin-right: 5px; }
+.legend .c-ok   { background: var(--ok); }
+.legend .c-warn { background: var(--warn); }
+.legend .c-no   { background: var(--no); }
+
+/* —— 对局顶条 —— game.html:619 ——
+   剩余次数是这一屏最该被一眼读到的数字，所以给它等宽大字，不塞进按钮行当小字。 */
+.hud { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-radius: var(--r-md);
+  background: var(--panel-1); border: 1px solid var(--line); }
+.hud .left { display: flex; align-items: baseline; gap: 9px; }
+.hud .n { font-family: var(--f-en); font-size: 26px; font-weight: 800; line-height: 1;
+  color: var(--mc); font-variant-numeric: tabular-nums; }
+.hud .lb2 { font-size: 12px; color: var(--text-3); }
+.hud .sp { margin-left: auto; }
+
+/* —— 搜索 + 候选下拉 —— game.html:346 / 631 ——
+   下拉是**覆盖层**（absolute），不是把下面的内容顶下去 ——
+   用 static 的话每敲一个字整页都会跳一下。 */
+.search-box { position: relative; width: min(520px, 100%); margin-bottom: 13px; }
+.sbox { position: relative; margin-top: 14px; }
+.sbox .search-box { width: 100%; }
+.search-dropdown, .sugg { position: absolute; left: 0; right: 0; z-index: 30;
+  padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md);
+  background: var(--panel-1); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--sh-pop); animation: cell-pop .18s cubic-bezier(.2, .72, .25, 1) backwards; }
+.search-dropdown { top: calc(100% + 7px); overflow: hidden; }
+.sugg { top: calc(100% + 6px); z-index: 5; max-height: 60vh; overflow-y: auto; padding: 5px; }
+.search-dropdown .opt, .sugg .si { display: flex; align-items: baseline; gap: 9px;
+  padding: 9px 12px; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; color: var(--text-2); }
+.sugg .si { align-items: center; gap: 10px; padding: 8px 11px;
+  transition: background-color .15s; }
+.search-dropdown .opt b { font-weight: 700; color: var(--text); }
+.search-dropdown .opt .od { margin-left: auto; font-size: 10px; color: var(--text-3); white-space: nowrap; }
+.search-dropdown .opt:hover, .search-dropdown .opt.active,
+.sugg .si:hover, .sugg .si.active { background: var(--mc-tint); }
+.search-dropdown .opt.active b { color: var(--mc); }
+.search-dropdown .opt-hint { padding: 6px 12px 3px; margin-top: 4px; border-top: 1px dashed var(--line);
+  font-size: 10px; letter-spacing: .06em; color: var(--text-3); }
+.sugg .sn3 { font-size: 12.5px; font-weight: 600; }
+.sugg .se2 { font-family: var(--f-en); font-size: 10.5px; color: var(--text-3); letter-spacing: .06em; }
+.sugg .empty { padding: 14px; }
+
+/* 剩余次数告急时的红框 —— 原走内联样式，与 globals 的 low-guesses 脉冲动画配套。
+   ⚠️ 单靠动画的话，prefers-reduced-motion 下红框会整个消失，所以边框必须落在类上。 */
+.search-input.dan { border-color: var(--danger); }
+.search-input.dan:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+
+/* —— 结算卡的大表情 ——
+   稿子里没有这一档（.dlg .di 是 26px 圆徽）。结算需要一个大的情绪位，
+   硬塞 .di 会从 4rem 缩到 26px，所以单开一类。 */
+.dlg .dhero { font-size: 4rem; line-height: 1; margin-bottom: 16px; flex-shrink: 0; }
+
+/* —— 页面级强调色：每日挑战借「档案蓝」——
+   与 v12.css 的 html[data-mode="multi"|"party"] 是同一个概念，
+   只是这里没有 data-mode（每日不是第四种玩法，是单人玩法的一种赛制）。
+
+   ⚠️ 三个令牌**必须一起覆盖**，只改 --mc 是不够的：
+      --mc-soft / --mc-tint 声明在 html[data-ui="v12"] 上（v12.css:39-40、56-57），
+      而自定义属性在**声明它的元素**上求值 —— 它们早就凝固成 html 的 --mc 派生值，
+      后代再怎么改 --mc 也追不回来。症状：按钮底色对了，但焦点环、悬停底色、
+      徽标浅底仍停留在单人青绿。这与 --r-md 那个坑同源（见第 1 节）。 */
+html[data-ui="v12"] .view-daily {
+  --mc: var(--col-daily);
+  --mc-soft: var(--col-daily);
+  --mc-tint: var(--card);
+}
+/* 与 v12.css:51 同因：自定义属性的值在解析期永远合法，所以**不能**用「两行同名」做回退，
+   必须用 @supports 门控，否则不支持时整组变成无效值而不是退回上一行。 */
+@supports (color: color-mix(in srgb, red, blue)) {
+  html[data-ui="v12"] .view-daily {
+    --mc-soft: color-mix(in srgb, var(--col-daily) 14%, transparent);
+    --mc-tint: color-mix(in srgb, var(--col-daily) 6%, var(--card));
+  }
+}

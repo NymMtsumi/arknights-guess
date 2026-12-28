@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useRefresh } from '@/hooks/useRefresh';
+import { useState, useCallback } from 'react';
 import DOMPurify from 'dompurify';
 import { apiCall } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
@@ -71,20 +72,20 @@ export function ChangelogDialog({ open, onClose }: ChangelogDialogProps) {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [apiOk, setApiOk] = useState(false);
 
-  const load = useCallback(async () => {
+  const request = useCallback(async (signal: AbortSignal) => {
     if (!open) return;
     try {
-      const data = await apiCall('/api/announcements');
+      const data = await apiCall('/api/announcements', { signal });
+      if (signal.aborted) return;
       setAnnouncements(data as Announcement[]);
       setApiOk(true);
     } catch {
+      if (signal.aborted) return;
       setApiOk(false);
     }
   }, [open]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useRefresh(request);
 
   if (!open) return null;
 

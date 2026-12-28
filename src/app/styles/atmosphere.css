@@ -1,0 +1,69 @@
+/* ============================================
+   17. 氛围层 —— 极光 / 网格 / 上升光点
+   ============================================
+   设计稿把这三层放在 <body> 顶层（index-v12.html:874-876），固定定位、z-index:0，
+   正文包在 .wrap（z-index:1）里。线上挂进 layout.tsx → **一次覆盖全部 11 条路由**。
+   这是 V12 视觉上最显眼的一块；缺了它，整站只看得出「换了配色」。
+
+   ⚠️ 三条都必须压在内容**下面**。.page 原本是 static，而固定定位元素（即使 z-index:0）
+      属于定位层，会画在普通块级内容**之上** → 光晕糊满整个界面。
+      pointer-events:none 只放行点击，不改变绘制顺序。
+      所以下面用 .ui-v12 .page 给内容根提权 —— **不能**写成裸 .page：
+      本文件经 @import 在 globals.css 之前加载，同特异性会输给 globals 的同名规则。 */
+.aurora {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(at 22% 16%, var(--aurora-1) 0, transparent 44%),
+    radial-gradient(at 76% 14%, var(--aurora-3) 0, transparent 42%),
+    radial-gradient(at 66% 80%, var(--aurora-2) 0, transparent 46%),
+    radial-gradient(at 12% 84%, var(--aurora-4) 0, transparent 42%);
+  animation: aurora-mesh 24s ease-in-out infinite;
+}
+@keyframes aurora-mesh {
+  0%, 100% { background-position: 0 0, 0 0, 0 0, 0 0; }
+  33%      { background-position: 6% 4%, -5% 6%, 4% -6%, -4% -4%; }
+  66%      { background-position: -4% 6%, 5% -4%, -6% 4%, 5% 5%; }
+}
+.grid-lines {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    linear-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 84px 84px;
+  mask-image: radial-gradient(ellipse 95% 75% at 50% 22%, black 24%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 95% 75% at 50% 22%, black 24%, transparent 82%);
+}
+.motes { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.motes i { position: absolute; bottom: -10px; border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--glow-mid), 0 0 20px var(--glow-soft);
+  opacity: 0; animation: mote-rise linear infinite; }
+.motes .m1 { left: 7%;  width: 4px; height: 4px; animation-duration: 15s; animation-delay: 0s; }
+.motes .m2 { left: 18%; width: 3px; height: 3px; animation-duration: 21s; animation-delay: 2.2s; background: var(--col-party); }
+.motes .m3 { left: 29%; width: 5px; height: 5px; animation-duration: 17s; animation-delay: 5.5s; }
+.motes .m4 { left: 45%; width: 3px; height: 3px; animation-duration: 23s; animation-delay: 1.6s; background: var(--col-daily); }
+.motes .m5 { left: 59%; width: 4px; height: 4px; animation-duration: 16s; animation-delay: 7.5s; background: var(--col-multi); }
+.motes .m6 { left: 71%; width: 3px; height: 3px; animation-duration: 20s; animation-delay: 3.6s; }
+.motes .m7 { left: 83%; width: 5px; height: 5px; animation-duration: 14s; animation-delay: .8s; background: var(--col-party); }
+.motes .m8 { left: 93%; width: 3px; height: 3px; animation-duration: 19s; animation-delay: 9.5s; }
+@keyframes mote-rise {
+  0%   { transform: translate(0, 0); opacity: 0; }
+  10%  { opacity: .85; }
+  70%  { opacity: .4; }
+  100% { transform: translate(14px, -100vh); opacity: 0; }
+}
+
+/* 内容根提到氛围层之上。0,2,0 —— 必须赢过 globals.css 的 .page（见本节开头）。 */
+.ui-v12 .page { position: relative; z-index: 1; }
+
+/* classic 回退：整层撤掉，退回旧外观 */
+html[data-ui="classic"] .aurora,
+html[data-ui="classic"] .grid-lines,
+html[data-ui="classic"] .motes { display: none; }
+
+/* 无障碍：装饰性动画，用户要求减弱动态时直接撤掉（光点不播会永远停在 opacity:0，
+   留一排不可见的固定层没有意义，所以整层隐藏而不是 animation:none）。 */
+@media (prefers-reduced-motion: reduce) {
+  .aurora { animation: none; }
+  .motes { display: none; }
+}

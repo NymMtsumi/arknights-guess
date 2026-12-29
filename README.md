@@ -20,6 +20,13 @@
 
 经典和多人对局保存时如果断网，未确认的记录会留在这个浏览器里。请在同一浏览器重新登录原账号补传，补传前不要清除站点数据。每日挑战由服务端单独结算。
 
+### 每日挑战
+
+- 每道题最多猜 8 次，隐藏稀有度。至少猜一次并完成结算就会计入连续参与，未猜中也算。直接放弃会结束今天的挑战，中断连续参与。
+- 近七天足迹按换题时间划分，连续参与可以超过七天。当天尚未结算时保留截至昨天的连续天数。账号按登录身份统计，游客依赖当前浏览器保存的标识。
+- 结算后可以复制战报或保存 PNG。分享内容只有站名、挑战日期、分数、反馈色块和每日入口。刷新可恢复战报，旧记录缺少完整日志时只展示分数。详细猜测记录仅在本次结算页面提供。
+- 游客在提交前取得标识。请保留浏览器站点数据，以便刷新后找回进度。如果提交后没收到回执，点「同步进度」读取服务端状态。跨过换题时间后，旧题的提交不会消耗新题的次数。
+
 ## 本地运行
 
 使用 Node.js 22 和 npm。以下命令都在仓库根目录执行。根目录锁文件包含前后端依赖，正常开发只需安装一次。安装时 `better-sqlite3` 会编译原生模块，需要 Python 和 C++ 编译工具链。
@@ -97,7 +104,7 @@ npm run smoke:all
 
 冒烟测试会启动临时后端，使用独立测试库，构建一次前端，再运行浏览器用例。默认测试前端端口为 3100，后端为 3101，部分用例还使用相邻端口。**测试会替换 `out/`**，恢复普通本地预览前请重新执行 `npm run build`。
 
-登录同步的失败重试可用 `node --test tests/history-test.mjs` 离线验证。Linux 下执行 `bash tests/deploy-rehearsal.sh` 可在临时仓库模拟发布、阻断和回滚。
+登录同步和每日结算可用 `node --test tests/history-test.mjs tests/daily-report-test.mjs` 离线验证。前端构建指向 `http://localhost:3101` 后，运行 `node tests/daily-result-smoke.mjs` 检查战报、分享、断网恢复和跨日保护，运行 `node tests/daily-recovery-smoke.mjs` 检查快速输入、首次丢包和标签页同步。Linux 下执行 `bash tests/deploy-rehearsal.sh` 可在临时仓库模拟发布、阻断和回滚。
 
 只改了部分功能时，可运行 `npm run smoke:auth`、`npm run smoke:bot-engine` 或 `npm run smoke:multi-reconnect`。单独运行浏览器用例前，需要先构建指向测试后端的前端。完整命令见 [package.json](package.json) 和 [smoke-all.sh](scripts/smoke-all.sh)。
 

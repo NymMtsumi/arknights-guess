@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { pinyin } from 'pinyin-pro';
 import type { Character } from '@/types/character';
 import { findCharacterByName } from '@/lib/game-engine';
@@ -57,6 +57,8 @@ function rankResults(query: string): Character[] {
 interface GameSearchProps {
   onGuess: (character: Character) => void;
   disabled: boolean;
+  /** 等待上一猜的服务端回执时只拦提交，输入框保留焦点。 */
+  pending?: boolean;
   guessedIds: Set<string>;
   remainingGuesses?: number; // 剩余猜测次数，≤3 时输入框红色预警
   /**
@@ -67,37 +69,27 @@ interface GameSearchProps {
 }
 
 export function GameSearch({
-  onGuess, disabled, guessedIds, remainingGuesses,
+  onGuess, disabled, pending = false, guessedIds, remainingGuesses,
   placeholder = '输入干员名字或拼音...',
 }: GameSearchProps) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Character[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isComposing, setIsComposing] = useState(false);
   const [shaking, setShaking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      if (query.trim() && !isComposing) {
-        const filtered = rankResults(query).filter(c => !guessedIds.has(c.id));
-        setResults(filtered);
-        setShowDropdown(filtered.length > 0);
-        setSelectedIndex(-1);
-      } else if (!isComposing) {
-        setResults([]);
-        setShowDropdown(false);
-      }
-    }, 150); // 150ms debounce to reduce filtering on fast typists
-    return () => clearTimeout(handler);
-  }, [query, guessedIds, isComposing]);
+  // 展示和回车共用当前输入的候选，避免快速补全后提交上一轮结果。
+  const results = useMemo(() => isComposing ? [] : rankResults(query).filter(c => !guessedIds.has(c.id)),
+    [query, guessedIds, isComposing]);
+  const selectedIndex = results.findIndex(c => c.id === selectedId);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setShowDropdown(false);
+        setSelectedId(null);
       }
     }
     document.addEventListener('mousedown', handleClick);
@@ -105,43 +97,33 @@ export function GameSearch({
   }, []);
 
   const selectChar = (character: Character) => {
-    if (disabled) return;
+    if (disabled || pending) return;
     onGuess(character);
     setQuery('');
+    setSelectedId(null);
     setShowDropdown(false);
     inputRef.current?.focus();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (isComposing) return;
+    if (isComposing || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
 
-    if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!results.length) return;
       e.preventDefault();
-      setSelectedIndex(i => Math.min(i + 1, results.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedIndex(i => Math.max(i - 1, 0));
+      const next = selectedIndex + (e.key === 'ArrowDown' ? 1 : -1);
+      setShowDropdown(true);
+      setSelectedId(results[Math.max(0, Math.min(next, results.length - 1))].id);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (disabled) return;
-      if (showDropdown && results.length > 0) {
-        const idx = selectedIndex >= 0 ? selectedIndex : 0;
-        if (results[idx]) selectChar(results[idx]);
-      } else if (query.trim()) {
-        const char = findCharacterByName(allCharacters, query.trim());
-        if (char) {
-          if (guessedIds.has(char.id)) {
-            // 已猜过 → 抖动反馈
-            setShaking(true);
-          } else {
-            selectChar(char);
-          }
-        } else {
-          // 名字无效 → 抖动反馈
-          setShaking(true);
-        }
-      }
+      if (disabled || pending || !query.trim()) return;
+      // 显式选项优先。完整名称已猜过时不自动猜另一个同前缀的干员。
+      const selected = showDropdown && selectedIndex >= 0 ? results[selectedIndex] : undefined;
+      const char = selected ?? findCharacterByName(allCharacters, query) ?? (showDropdown ? results[0] : undefined);
+      if (!char || guessedIds.has(char.id)) setShaking(true);
+      else selectChar(char);
     } else if (e.key === 'Escape') {
+      setSelectedId(null);
       setShowDropdown(false);
     }
   };
@@ -154,27 +136,32 @@ export function GameSearch({
         ref={inputRef}
         type="text"
         value={query}
-        onChange={e => setQuery(e.target.value)}
+        onChange={e => {
+          setQuery(e.target.value);
+          setSelectedId(null);
+          setShowDropdown(true);
+        }}
         onKeyDown={handleKeyDown}
         onCompositionStart={() => setIsComposing(true)}
         onCompositionEnd={() => setIsComposing(false)}
-        onFocus={() => { if (query.trim() && results.length > 0) setShowDropdown(true); }}
+        onFocus={() => setShowDropdown(true)}
         placeholder={placeholder}
+        aria-label={placeholder}
         disabled={disabled}
         className={`search-input game-search-input${remainingGuesses !== undefined && remainingGuesses <= 3 ? ' low-guesses' : ''}${shaking ? ' shake' : ''}`}
         onAnimationEnd={() => setShaking(false)}
       />
 
-      {showDropdown && (
+      {!disabled && showDropdown && results.length > 0 && (
         <div className="search-dropdown" style={{ maxHeight: '320px', overflowY: 'auto' }}>
           {results.map((char, i) => (
             <button
               key={char.id}
               onClick={() => selectChar(char)}
-              disabled={disabled}
+              disabled={disabled || pending}
               className={i === selectedIndex ? 'opt active' : 'opt'}
               style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left' }}
-              onMouseEnter={() => setSelectedIndex(i)}
+              onMouseMove={() => setSelectedId(char.id)}
             >
               <b>{char.name}</b>
               <span className="od">{char.class}</span>

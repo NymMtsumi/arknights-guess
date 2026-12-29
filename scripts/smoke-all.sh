@@ -20,7 +20,7 @@ node tests/bot-engine-test.mjs
 
 echo "==> 认证链路冒烟（API）"
 node tests/auth-smoke.mjs
-node --test tests/history-test.mjs
+node --test tests/history-test.mjs tests/daily-report-test.mjs
 
 echo "==> 管理面板冒烟（API）"
 node tests/admin-smoke.mjs
@@ -47,6 +47,10 @@ npm run build
 
 echo "==> 单人/每日/排行榜/统计冒烟（UI）"
 node tests/solo-smoke.mjs
+
+echo "==> 每日战报、分享与跨日恢复（UI）"
+node tests/daily-result-smoke.mjs
+node tests/daily-recovery-smoke.mjs
 
 echo "==> 单人自建房冒烟（UI）"
 node tests/solo-custom-smoke.mjs

@@ -87,17 +87,6 @@
 .prof .id { display: flex; align-items: center; gap: 7px; margin-top: 5px;
   font-family: var(--f-mono); font-size: 11.5px; color: var(--text-3); }
 
-/* —— 每日成绩判定块 —— pages.html:656 ——
-   结果要一眼看到，所以不藏在表格行里。浅底/描边从 --ok/--danger 派生（同第 1 节的策略）。 */
-.verdict { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: var(--r-md);
-  background: var(--ok-soft); border: 1px solid var(--ok-line); }
-.verdict.no { background: var(--danger-soft); border-color: var(--danger-line); }
-.verdict .vi { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center;
-  border-radius: 50%; font-family: var(--f-en); font-size: 16px; font-weight: 800; }
-.verdict .vt { font-size: 15px; font-weight: 800; color: var(--ok); }
-.verdict.no .vt { color: var(--danger); }
-.verdict .vs { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
-
 /* —— 答案 —— pages.html:665 ——
    这一屏唯一的重点，所以用大字排。 */
 .ansbox { display: flex; align-items: baseline; gap: 12px; margin-top: 13px; padding: 14px 16px;
@@ -105,16 +94,6 @@
 .ansbox .al { font-size: 11.5px; color: var(--text-3); }
 .ansbox .av2 { font-size: 23px; font-weight: 800; letter-spacing: .02em; }
 .ansbox .ae { font-family: var(--f-en); font-size: 12px; color: var(--text-3); letter-spacing: .06em; }
-
-/* —— 距下次重置的倒计时 —— pages.html:676 ——
-   ⚠️ 不要套派对稿的 .cd-zone（圆环倒数）：那是「几秒后开局」，这里是「还有多久重置」，
-      两者读法不同（倒数 vs 计时），长得一样会误导。 */
-.reset { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px;
-  border-radius: var(--r-md); background: var(--panel-2); border: 1px solid var(--line); }
-.reset .rl { font-size: 11.5px; color: var(--text-3); }
-.reset .rt2 { margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
-.reset .rv { margin-left: auto; font-family: var(--f-mono); font-size: 24px; font-weight: 700;
-  letter-spacing: .02em; color: var(--mc); font-variant-numeric: tabular-nums; }
 
 /* —— 排行榜名次 —— pages.html:683 ——
    前三名不只靠颜色区分（圆形 → 方形）。只给颜色，色觉障碍用户读不出排序。 */

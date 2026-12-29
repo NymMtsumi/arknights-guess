@@ -16,6 +16,7 @@
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { loadCharacters, pickDailyTarget } from '../server/characters.js';
 import {
   ROOT, FRONTEND_ORIGIN, WAIT_TIMEOUT, BACKEND_PORT,
   check, finish, waitFor, sleep, makeDbPath,
@@ -89,7 +90,10 @@ async function main() {
     await search2.waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     check('s2.进入即 playing（搜索框出现，临时 DB 无记录）', true);
 
-    await search2.fill(knownName);
+    // 每日首猜必须未中，才能验证刷新恢复的是进行中的棋盘。
+    loadCharacters();
+    const targetName = pickDailyTarget('hard').name;
+    await search2.fill(characters.find(c => c.name !== targetName).name);
     await search2.press('Enter');
     await page.locator('table.game-table').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     check('s2.提交猜测后出现 game-table', true);
@@ -205,21 +209,12 @@ async function main() {
         body: JSON.stringify({ name, player_key: pk }),
       }).then(async (r) => ({ status: r.status, data: await r.json().catch(() => null) }));
 
-      // 首猜：必须是一次「没猜中」的普通猜测，否则会话直接结算，测不到清扫。
-      // 循环在**第一次未命中就 break**，所以 first=null 只可能是 characters[0] 恰为当日
-      // 目标（1/432，按 UTC 日确定性 → 命中当天会稳定失败一整天）。
-      // 失败信息带上最后一次响应，免得把这种彩票说成「5 个候选全部命中」。
-      let first = null;
-      let last = null;
-      for (const c of characters.slice(0, 5)) {
-        last = await guess(c.name);
-        if (last.status === 200 && !last.data?.won && !last.data?.lost) { first = last.data; break; }
-      }
+      // 每日种子固定。首猜如果碰巧等于目标，这个测试会在当天一直拿到 409。
+      const miss = characters.find(c => c.name !== pickDailyTarget('hard').name);
+      const first = await guess(miss.name);
       check('s5.建立进行中的会话（首猜未命中，剩余 7 次）',
-        first?.remainingGuesses === 7,
-        first
-          ? `remaining=${first.remainingGuesses}`
-          : `未取得进行中的会话：最后一次 status=${last?.status} body=${JSON.stringify(last?.data)?.slice(0, 120)}`);
+        first.status === 200 && first.data?.remainingGuesses === 7,
+        `status=${first.status} remaining=${first.data?.remainingGuesses}`);
 
       // 余量按最坏相位算：判定是 `now - lastActiveAt > TTL`（严格大于），
       // 最坏情况是第 5 次 tick 恰好落在 1500ms → 下一次才清扫，即 TTL + 一个间隔 ≈ 1800ms

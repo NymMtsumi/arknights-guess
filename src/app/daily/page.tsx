@@ -1,310 +1,199 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
 import { Header } from '@/components/Header';
+import { Footer } from '@/components/Footer';
 import { GameSearch } from '@/components/GameSearch';
 import { GuessTable } from '@/components/GuessTable';
-import { GameEndDialog } from '@/components/GameEndDialog';
-import { Footer } from '@/components/Footer';
 import { useDailyStore } from '@/stores/daily-store';
+import { useBrowserValue } from '@/hooks/useBrowserValue';
 import { useI18n } from '@/lib/i18n';
-import { getServerUrl, getPlayerKey, AuthError } from '@/lib/auth';
+import { getServerUrl, getPlayerKey, getToken } from '@/lib/auth';
+import { findCharacterByName } from '@/lib/game-engine';
+import characters from '@/data/characters.json';
+import type { Character } from '@/types/character';
+import { DAILY_MAX_GUESSES } from '../../../shared/game-rules.js';
+import { DailyActivity, DailyReport, NextSteps } from './DailyReport';
+import styles from './daily.module.css';
 
-export default function DailyPage() {
+function ResetClock({ resetAt }: { resetAt: number }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const store = useDailyStore();
-  const [dialogClosed, setDialogClosed] = useState(false);
-  const [dialogReady, setDialogReady] = useState(false);
-  const [flashTrigger, setFlashTrigger] = useState(0);
-  const [guessError, setGuessError] = useState('');
-  const [authError, setAuthError] = useState(false); // 401 登录过期，持久显示
-  const guessErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [countdown, setCountdown] = useState('');
-
-  const { status, target, guesses, remainingGuesses, previousResult, error, initDaily, submitGuess, giveUp } = store;
-
-  const guessedIds = useMemo(() => new Set(guesses.map(g => g.character.id)), [guesses]);
-
-  // 初始化：获取每日目标
+  const [now, setNow] = useState(Date.now);
+  const initDaily = useDailyStore(s => s.initDaily);
+  const remaining = Math.ceil((resetAt - now) / 1000);
+  const expired = remaining <= 0;
   useEffect(() => {
-    initDaily();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // 倒计时到 UTC 午夜
-  useEffect(() => {
-    const update = () => {
-      const now = new Date();
-      const tomorrow = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
-      const diff = tomorrow.getTime() - now.getTime();
-      const h = Math.floor(diff / 3600000);
-      const m = Math.floor((diff % 3600000) / 60000);
-      const s = Math.floor((diff % 60000) / 1000);
-      setCountdown(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+    if (expired) return;
+    const update = () => setNow(Date.now());
+    const timer = setInterval(update, 1000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
     };
-    update();
-    const t = setInterval(update, 1000);
-    return () => clearInterval(t);
-  }, []);
+  }, [expired]);
+  if (expired) return <button className="btn-p" onClick={initDaily}>{t('daily.newDay')}</button>;
+  const parts = [Math.floor(remaining / 3600), Math.floor(remaining / 60) % 60, remaining % 60];
+  return (
+    <div className={styles.clock}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></svg>
+      <span>{t('daily.nextReset')}</span>
+      <strong role="timer">{parts.map(n => String(n).padStart(2, '0')).join(':')}</strong>
+    </div>
+  );
+}
 
-  // 游戏结束时弹窗（服务端已在 /api/daily/guess 中自动保存战绩）
-  const prevStatus = useRef(status);
-  useEffect(() => {
-    const finished = prevStatus.current === 'playing' && (status === 'won' || status === 'lost');
-    prevStatus.current = status;
-    if (!finished) return;
-    const timer = setTimeout(() => setDialogReady(true), status === 'won' ? 800 : 0);
-    return () => clearTimeout(timer);
-  }, [status]);
+function DailyBoard() {
+  const { t } = useI18n();
+  const { guesses, remainingGuesses, submitGuess, pending, error, initDaily } = useDailyStore();
+  const [confirming, setConfirming] = useState(false);
+  const guessedIds = useMemo(() => new Set(guesses.map(g => g.character.id)), [guesses]);
+  const locked = error === 'profile.sessionExpired' || error === 'daily.unconfirmed';
 
-  // 心跳：告知服务器正在玩游戏
   useEffect(() => {
-    if (status !== 'playing') return;
-    const abortController = new AbortController();
+    const controller = new AbortController();
     const sendHeartbeat = () => {
       const pk = getPlayerKey();
       if (!pk) return;
-      fetch(`${getServerUrl()}/api/heartbeat`, {
+      fetch(getServerUrl() + '/api/heartbeat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playerKey: pk }),
-        signal: abortController.signal,
+        signal: controller.signal,
       }).catch(() => {});
     };
     sendHeartbeat();
     const interval = setInterval(sendHeartbeat, 30_000);
     return () => {
       clearInterval(interval);
-      abortController.abort();
+      controller.abort();
     };
-  }, [status]);
-
-  const handleGuess = async (char: import('@/types/character').Character) => {
-    try {
-      const result = await submitGuess(char.name);
-      if (!result.success && result.error) {
-        setGuessError(result.error);
-        if (guessErrorTimer.current) clearTimeout(guessErrorTimer.current);
-        guessErrorTimer.current = setTimeout(() => setGuessError(''), 3000);
-      }
-    } catch (err) {
-      // AuthError（401）：登录过期，显示持久提示
-      if (err instanceof AuthError) {
-        setAuthError(true);
-      } else {
-        setGuessError((err as Error)?.message || '请求失败');
-        if (guessErrorTimer.current) clearTimeout(guessErrorTimer.current);
-        guessErrorTimer.current = setTimeout(() => setGuessError(''), 3000);
-      }
-    }
-  };
-
-  // 清理 error timer
-  useEffect(() => {
-    return () => { if (guessErrorTimer.current) clearTimeout(guessErrorTimer.current); };
   }, []);
 
-  const handleClose = () => {
-    setDialogClosed(true);
-    setFlashTrigger(t => t + 1);
-  };
-
-  const handleBackToHome = () => {
-    router.push('/');
-  };
-
-  // ===== 错误状态 =====
-  if (status === 'error') {
-    return (
-      <div className="page">
-        <Header />
-        <div className="page-scroll">
-          <div className="gate" style={{ maxWidth: 520, margin: '0 auto' }}>
-            <div className="gic">⚠️</div>
-            <h2 className="alert-dan">{error || t('common.error')}</h2>
-            <button className="btn-p" style={{ marginTop: 20 }} onClick={() => window.location.reload()}>
-              {t('common.refresh')}
-            </button>
+  return (
+    <>
+      <div className={styles.playbar}>
+        {!guesses.length && (
+          <div className={styles.intro}>
+            <h1>{t('daily.instruction')}</h1>
+            <p>{t('daily.tip')}</p>
           </div>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
-
-  // ===== 加载状态 =====
-  if (status === 'loading') {
-    return (
-      <div className="page">
-        <Header />
-        <div className="page-scroll">
-          <div className="gate" style={{ maxWidth: 520, margin: '0 auto' }}>
-            <div className="spin" />
-            <p>{t('common.loading')}</p>
-          </div>
-        </div>
-        <Footer />
-      </div>
-    );
-  }
-
-  // ===== 今日已挑战 =====
-  if (status === 'already-played') {
-    return (
-      <div className="page">
-        <Header />
-        <div className="page-scroll">
-          <div className="view-daily" style={{ maxWidth: 'var(--content-max)', margin: '0 auto' }}>
-            <div className="panel-hd">
-              <div>
-                <h1>📅 {t('daily.alreadyPlayed')}</h1>
-                <div className="sub">{t('daily.alreadyPlayedDesc')}</div>
-              </div>
-            </div>
-
-            {/* 今日成绩 */}
-            {previousResult && (
-              <div className="card">
-                <div className="card-hd">
-                  <h2>{t('daily.yourResult')}</h2>
-                </div>
-
-                <div className={previousResult.won ? 'verdict' : 'verdict no'}>
-                  <span className="vi">{previousResult.won ? '✓' : '✕'}</span>
-                  <div>
-                    <div className="vt">{previousResult.won ? t('daily.won') : t('daily.lost')}</div>
-                    <div className="vs">{t('daily.guesses', { count: previousResult.guessCount })}</div>
-                  </div>
-                </div>
-
-                {target && (
-                  <div className="ansbox">
-                    <span className="al">{t('daily.answer')}</span>
-                    <span className="av2">{target.name}</span>
-                    <span className="ae">{target.nameEn}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* 倒计时 */}
-            <div className="reset">
-              <div className="rl">{t('daily.nextReset')}</div>
-              <div className="rv">{countdown}</div>
-            </div>
-
-            {/* 操作按钮 */}
-            <div className="bar-actions">
-              <button className="btn-p" onClick={() => router.push('/leaderboard?mode=daily')}>
-                🏆 {t('daily.viewLeaderboard')}
-              </button>
-              <button className="btn-o" onClick={handleBackToHome}>← {t('game.back')}</button>
+        )}
+        <div className={styles.controls} aria-busy={pending}>
+          <div className={styles.remaining} data-low={remainingGuesses <= 3} role="status">
+            {t('game.guessesLeft', { count: remainingGuesses })}
+            <div aria-hidden="true">
+              {Array.from({ length: DAILY_MAX_GUESSES }, (_, i) => <i key={i} data-left={i < remainingGuesses} />)}
             </div>
           </div>
+          <GameSearch
+            onGuess={submitGuess}
+            pending={pending}
+            disabled={locked || confirming}
+            guessedIds={guessedIds}
+            remainingGuesses={remainingGuesses}
+            placeholder={t('daily.search')}
+          />
+          <button className="btn-o btn-dan" disabled={locked || pending || confirming} onClick={() => setConfirming(true)}>
+            {t('game.giveUp')}
+          </button>
         </div>
-        <Footer />
+        {confirming && (
+          <div className={styles.confirm} role="group" aria-label={t('game.giveUp')}>
+            <p>{t('daily.confirm')}</p>
+            <button className="btn-o" onClick={() => setConfirming(false)}>{t('common.cancel')}</button>
+            <button className="btn-o btn-dan" disabled={locked || pending}
+              onClick={() => { setConfirming(false); void submitGuess(null); }}>{t('daily.confirmGiveUp')}</button>
+          </div>
+        )}
+        {error && (
+          <div className={styles.error} role="alert">
+            <span>{t(error)}</span>
+            <button className="btn-o" onClick={initDaily}>{t('daily.sync')}</button>
+          </div>
+        )}
+        {!confirming && !error && (
+          <div className={styles.legend}>
+            <span>{t('daily.match')}</span><span>{t('daily.close')}</span><span>{t('daily.wrong')}</span>
+          </div>
+        )}
       </div>
-    );
-  }
+      <GuessTable guesses={guesses} target={null} hideRarity staggerKey={guesses.length} />
+    </>
+  );
+}
 
-  // ===== 游戏界面 =====
+export default function DailyPage() {
+  const { t } = useI18n();
+  const { status, dailyDate, resetAt, progress, guesses, result, error, initDaily, clearDaily } = useDailyStore();
+  const token = useBrowserValue(getToken, null);
+  const target = result?.targetName ? findCharacterByName(characters as Character[], result.targetName) : undefined;
+
+  useEffect(() => {
+    void initDaily();
+    function syncGuest(e: StorageEvent) {
+      if (!getToken() && (e.key === 'player_key' || e.key === null)) void initDaily();
+    }
+    window.addEventListener('storage', syncGuest);
+    return () => {
+      window.removeEventListener('storage', syncGuest);
+      clearDaily();
+    };
+  }, [initDaily, clearDaily, token]);
+
   return (
     <div className="page">
       <Header />
-
-      <div className="page-scroll">
-        <div className="view-daily" style={{ maxWidth: 'var(--content-max)', margin: '0 auto' }}>
-          {/* 游戏状态栏 */}
-          <div className="hud" style={{ marginBottom: 20 }}>
-            <button className="btn-o" onClick={handleBackToHome}>
-              ← {t('game.back')}
-            </button>
-
-            {/* 每日挑战标签 */}
-            <span className="bdg bdg-mc">
-              📅 {t('menu.daily')}
-            </span>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginLeft: 'auto' }}>
-              {/* 剩余次数 */}
-              {status === 'playing' && (
-                <span className={remainingGuesses <= 3 ? 'bdg bdg-dan' : 'bdg bdg-no'}>
-                  {remainingGuesses <= 3
-                    ? <span style={{ animation: 'urgent-pulse 1.2s ease-in-out infinite' }}>{t('game.guessesLeft', { count: remainingGuesses })}</span>
-                    : t('game.guessesLeft', { count: remainingGuesses })
-                  }
-                </span>
-              )}
-
-              {status === 'won' && <span className="bdg bdg-ok">🎉 {t('guessCorrect')}</span>}
-              {status === 'lost' && <span className="bdg bdg-dan">{t('outOfGuesses')}</span>}
-
-              {status === 'playing' && (
-                <button className="btn-o btn-dan" onClick={giveUp}>
-                  {t('game.giveUp')}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* 搜索输入 */}
-          <div style={{ display: 'flex', justifyContent: 'center', flexDirection: 'column', alignItems: 'center' }}>
-            <GameSearch
-              onGuess={handleGuess}
-              disabled={status !== 'playing'}
-              guessedIds={guessedIds}
-              remainingGuesses={remainingGuesses}
-            />
-            {guessError && (
-              <div className="alert alert-dan">
-                ⚠ {guessError}
-              </div>
-            )}
-            {authError && (
-              <div className="alert alert-dan" style={{ textAlign: 'center' }}>
-                <p>登录已过期，请重新登录后继续游戏</p>
-                <button className="btn-p" style={{ marginTop: 10 }} onClick={() => router.push('/')}>
-                  返回首页登录
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* 猜测表格（每日挑战固定 hard 难度） */}
-          <GuessTable guesses={guesses} target={target} hideRarity flashTrigger={flashTrigger} staggerKey={guesses.length} />
-
-          {guesses.length === 0 && (
-            <div className="empty">
-              <div className="etx">
-                {t('searchHint')}
-              </div>
-              <div className="ehint">
-                {t('remainingGuesses', { count: remainingGuesses })}
-              </div>
+      <main className="page-scroll" key={status === 'completed' ? 'result' : 'board'}>
+        <div className={'view-daily ' + styles.wrap} data-playing={status === 'playing'}>
+          {status === 'loading' && (
+            <div className="gate" role="status"><div className="spin" />{t('common.loading')}</div>
+          )}
+          {status === 'error' && (
+            <div role="alert" className={styles.gate}>
+              <p>{t(error || 'common.error')}</p>
+              <button className="btn-p" onClick={initDaily}>{t('common.retry')}</button>
             </div>
           )}
-
-          {/* 游戏结束后的按钮 */}
-          {dialogClosed && (status === 'won' || status === 'lost') && (
-            <div className="bar-actions" style={{ justifyContent: 'center' }}>
-              <button className="btn-p btn-shine" onClick={() => router.push('/leaderboard?mode=daily')}>🏆 {t('daily.viewLeaderboard')}</button>
-              <button className="btn-o" onClick={handleBackToHome}>← {t('game.back')}</button>
+          {dailyDate && (
+            <div className={styles.mast}>
+              <Link className={styles.back} href="/" aria-label={t('game.back')} title={t('game.back')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+              </Link>
+              <div className={styles.identity}>
+                <strong>{t('menu.daily')}</strong>
+                <time dateTime={dailyDate}>{dailyDate}</time>
+              </div>
+              {status !== 'expired' && <ResetClock key={resetAt} resetAt={resetAt} />}
             </div>
+          )}
+          {status === 'playing' && <DailyBoard />}
+          {status === 'expired' && (
+            <div className={styles.gate} role="status">
+              <p>{t('daily.expired')}</p>
+              <button className="btn-p" onClick={initDaily}>{t('daily.newDay')}</button>
+            </div>
+          )}
+          {status === 'voided' && (
+            <div className={styles.gate}>
+              <h1>{t('daily.alreadyPlayed')}</h1>
+              <p>{t('daily.voided')}</p>
+              <NextSteps />
+            </div>
+          )}
+          {status === 'completed' && result && <DailyReport date={dailyDate} target={target} result={result} />}
+          {progress && status !== 'expired' && (status !== 'playing' || !guesses.length || progress.week.some(Boolean)) && (
+            <DailyActivity progress={progress} date={dailyDate} voided={status === 'voided'} />
+          )}
+          {status === 'completed' && guesses.length > 0 && guesses.length === result?.guessCount && (
+            <details className={styles.review}>
+              <summary>{t('daily.review')}</summary>
+              <GuessTable guesses={guesses} target={target || null} hideRarity />
+            </details>
           )}
         </div>
-      </div>
-
-      {/* 结算弹窗 */}
-      {(status === 'won' || status === 'lost') && !dialogClosed && dialogReady && (
-        <GameEndDialog
-          status={status}
-          target={target}
-          guessCount={guesses.length}
-          onClose={handleClose}
-          onNewGame={() => router.push('/leaderboard?mode=daily')}
-        />
-      )}
+      </main>
       <Footer />
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { pinyin } from 'pinyin-pro';
 import type { Character } from '@/types/character';
 import { findCharacterByName } from '@/lib/game-engine';
@@ -79,11 +79,25 @@ export function GameSearch({
   const [shaking, setShaking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const keyboardSelection = useRef(false);
 
   // 展示和回车共用当前输入的候选，避免快速补全后提交上一轮结果。
   const results = useMemo(() => isComposing ? [] : rankResults(query).filter(c => !guessedIds.has(c.id)),
     [query, guessedIds, isComposing]);
   const selectedIndex = results.findIndex(c => c.id === selectedId);
+
+  // 新查询的默认回车项是首条。即便新旧列表一样长也要重置滚动位置。
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query]);
+
+  // 只跟随方向键滚动，鼠标划过和手指滑动时保持列表原位。
+  useLayoutEffect(() => {
+    if (keyboardSelection.current && selectedIndex >= 0) {
+      listRef.current?.children[selectedIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    }
+  }, [selectedIndex, showDropdown]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -112,6 +126,7 @@ export function GameSearch({
       if (!results.length) return;
       e.preventDefault();
       const next = selectedIndex + (e.key === 'ArrowDown' ? 1 : -1);
+      keyboardSelection.current = true;
       setShowDropdown(true);
       setSelectedId(results[Math.max(0, Math.min(next, results.length - 1))].id);
     } else if (e.key === 'Enter') {
@@ -153,15 +168,17 @@ export function GameSearch({
       />
 
       {!disabled && showDropdown && results.length > 0 && (
-        <div className="search-dropdown" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+        <div className="search-dropdown" ref={listRef}>
           {results.map((char, i) => (
             <button
               key={char.id}
               onClick={() => selectChar(char)}
               disabled={disabled || pending}
               className={i === selectedIndex ? 'opt active' : 'opt'}
-              style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left' }}
-              onMouseMove={() => setSelectedId(char.id)}
+              onMouseMove={() => {
+                keyboardSelection.current = false;
+                setSelectedId(char.id);
+              }}
             >
               <b>{char.name}</b>
               <span className="od">{char.class}</span>

@@ -89,7 +89,6 @@
   "selectDifficulty": "Select difficulty to start",
   "guessCorrect": "Correct!",
   "outOfGuesses": "Out of guesses",
-  "searchHint": "Enter operator name to start guessing",
   "remainingGuesses": "You have {{count}} guesses",
   "playAgain": "Play Again!",
 

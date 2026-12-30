@@ -95,9 +95,16 @@ export function GameSearch({
 
   // 只跟随方向键滚动，鼠标划过和手指滑动时保持列表原位。
   useLayoutEffect(() => {
-    if (keyboardSelection.current && selectedIndex >= 0) {
-      listRef.current?.children[selectedIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
-    }
+    const option = listRef.current?.children[selectedIndex];
+    if (!keyboardSelection.current || !option) return;
+    // 横竖屏切换或软键盘收起时，列表高度会变化，选中项的索引却不变。
+    const reveal = () => {
+      if (!keyboardSelection.current || document.activeElement !== inputRef.current) return;
+      option.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    };
+    reveal();
+    window.addEventListener('resize', reveal);
+    return () => window.removeEventListener('resize', reveal);
   }, [selectedIndex, showDropdown]);
 
   useEffect(() => {

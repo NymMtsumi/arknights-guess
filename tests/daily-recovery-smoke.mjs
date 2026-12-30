@@ -115,7 +115,7 @@ test('方向键选择长列表时，首尾候选可见、突出显示且输入�
     await other.dispatchEvent('pointermove', { pointerType: 'touch', movementY: 6 });
     await other.dispatchEvent('pointermove', { pointerType: 'mouse', movementX: 0, movementY: 0 });
     const option = options.nth(index);
-    const state = await option.evaluate(el => {
+    const readSelection = () => option.evaluate(el => {
       const parent = el.parentElement;
       const box = el.getBoundingClientRect();
       const frame = parent.getBoundingClientRect();
@@ -131,7 +131,16 @@ test('方向键选择长列表时，首尾候选可见、突出显示且输入�
         focused: document.activeElement?.classList.contains('game-search-input'),
       };
     });
-    assert.deepEqual(state, { active: true, visible: true, highlighted: true, opaque: true, focused: true });
+    const expectedState = { active: true, visible: true, highlighted: true, opaque: true, focused: true };
+    assert.deepEqual(await readSelection(), expectedState);
+    if (index === count - 1) {
+      // 旋转屏幕或可用高度缩小后，不需要再按一次方向键才能看见已选项。
+      for (const [width, height] of [[844, 390], [390, 350], [390, 635]]) {
+        await page.setViewportSize({ width, height });
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        assert.deepEqual(await readSelection(), expectedState, `切换至 ${width}×${height} 后末项仍应可见`);
+      }
+    }
   }
   // 真实移动鼠标仍然可以选择其他项。
   await options.nth(1).dispatchEvent('pointermove', { pointerType: 'mouse', movementY: 5 });

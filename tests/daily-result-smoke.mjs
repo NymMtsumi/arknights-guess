@@ -95,6 +95,13 @@ try {
 
   browser = await (useWebKit ? webkit : chromium).launch({ headless: true });
   const page = await pageFor(pk, 1280);
+  const earlyRoutes = [];
+  page.on('request', request => {
+    const dest = new URL(request.url());
+    if (dest.origin === FRONTEND_ORIGIN && /^\/(game|leaderboard)(\/|$)/.test(dest.pathname)) {
+      earlyRoutes.push(dest.pathname);
+    }
+  });
   await page.goto(url + '?ref=private#private');
   await page.getByText('连续参与 3 天').waitFor();
   await captureScreen(page, 'daily-start');
@@ -161,6 +168,7 @@ try {
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined }));
   await button(page, '复制战报').click();
   assert.equal(await page.locator('textarea').inputValue(), text);
+  assert.deepEqual(earlyRoutes, [], '查看、下载和刷新战报时无需提前加载排行或经典模式');
   await page.getByRole('link', { name: '每日排行' }).click();
   await page.waitForURL('**/leaderboard?mode=daily');
   await page.locator('[aria-selected="true"]').filter({ hasText: '每日' }).waitFor();

@@ -117,10 +117,11 @@ function SharePanel({ card }: { card: ReturnType<typeof shareCard> }) {
 
 export function NextSteps() {
   const { t } = useI18n();
+  // 只看战报或保存图片时不预取两个页面，避免刷新时中断尚未完成的请求。
   return (
     <nav className={styles.actions}>
-      <Link href="/game" className="btn-p">{t('daily.practice')} <span aria-hidden="true">→</span></Link>
-      <Link href="/leaderboard?mode=daily" className="btn-o">
+      <Link href="/game" prefetch={false} className="btn-p">{t('daily.practice')} <span aria-hidden="true">→</span></Link>
+      <Link href="/leaderboard?mode=daily" prefetch={false} className="btn-o">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0ZM7 6H3q0 6 5 6m9-6h4q0 6-5 6m-4 2v5m-4 1h8" /></svg>
         {t('daily.viewLeaderboard')}
       </Link>

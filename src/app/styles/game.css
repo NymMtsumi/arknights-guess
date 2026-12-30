@@ -199,8 +199,8 @@ html[data-theme="blast"] .gcell.no { color: #fff; }
 .sbox .search-box { width: 100%; }
 .search-dropdown, .sugg { position: absolute; left: 0; right: 0; z-index: 30;
   padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md);
-  box-shadow: var(--sh-pop); animation: cell-pop .18s cubic-bezier(.2, .72, .25, 1) backwards; }
-/* 候选框会覆盖棋盘和图例，使用不透底的主题色保证名字可读。 */
+  box-shadow: var(--sh-pop); }
+/* 首帧就要能按实际尺寸滚动到选中行。缩放会使末项在动画结束后落到页脚下。 */
 .search-dropdown {
   top: calc(100% + 7px);
   max-height: 320px;
@@ -209,6 +209,7 @@ html[data-theme="blast"] .gcell.no { color: #fff; }
   background: var(--card);
 }
 .sugg { top: calc(100% + 6px); z-index: 5; max-height: 60vh; overflow-y: auto; padding: 5px;
+  animation: cell-pop .18s cubic-bezier(.2, .72, .25, 1) backwards;
   background: var(--panel-1); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
 .search-dropdown .opt, .sugg .si { align-items: center; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; color: var(--text-2); }
 .sugg .si { display: flex; gap: 10px; padding: 8px 11px;

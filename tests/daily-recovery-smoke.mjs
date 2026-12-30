@@ -87,6 +87,7 @@ test('输入框更改后立即回车按当前查询提交，兼容拼音、选�
 test('方向键选择长列表时，首尾候选可见、突出显示且输入框保留焦点', async t => {
   const ctx = await fresh(t);
   const page = await ctx.newPage();
+  await page.setViewportSize({ width: 390, height: 635 });
   await page.goto(url);
   const input = page.locator(search);
   await input.fill('a');
@@ -95,17 +96,35 @@ test('方向键选择长列表时，首尾候选可见、突出显示且输入�
   await options.last().waitFor();
   const count = await options.count();
   assert.ok(await list.evaluate(el => el.scrollHeight > el.clientHeight), '须覆盖可滚动的候选列表');
+  // 模拟在列表出现的第一帧就按键。按缩放中的坐标滚动，展开后末项会被页脚挡住。
+  await list.evaluate(el => {
+    for (const animation of el.getAnimations()) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+  });
   for (const [key, steps, index] of [['ArrowDown', count, count - 1], ['ArrowUp', count - 1, 0]]) {
     for (let i = 0; i < steps; i++) await input.press(key);
+    await list.evaluate(async el => {
+      for (const animation of el.getAnimations()) animation.finish();
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    // 滚动后静止光标落在别的行，触屏滑动也可能产生兼容的鼠标事件。
+    const other = options.nth(index === 0 ? 1 : index - 1);
+    await other.dispatchEvent('mousemove', { movementX: 0, movementY: 0 });
+    await other.dispatchEvent('pointermove', { pointerType: 'touch', movementY: 6 });
+    await other.dispatchEvent('pointermove', { pointerType: 'mouse', movementX: 0, movementY: 0 });
     const option = options.nth(index);
     const state = await option.evaluate(el => {
       const parent = el.parentElement;
       const box = el.getBoundingClientRect();
       const frame = parent.getBoundingClientRect();
+      const main = el.closest('main').getBoundingClientRect();
       const style = getComputedStyle(el);
       return {
         active: el.classList.contains('active'),
         visible: box.top >= frame.top - 1 && box.bottom <= frame.bottom + 1 &&
+          box.top >= main.top - 1 && box.bottom <= main.bottom + 1 && box.height >= 44 &&
           el.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)),
         highlighted: style.boxShadow !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)',
         opaque: !getComputedStyle(parent).backgroundColor.startsWith('rgba('),
@@ -114,12 +133,26 @@ test('方向键选择长列表时，首尾候选可见、突出显示且输入�
     });
     assert.deepEqual(state, { active: true, visible: true, highlighted: true, opaque: true, focused: true });
   }
+  // 真实移动鼠标仍然可以选择其他项。
+  await options.nth(1).dispatchEvent('pointermove', { pointerType: 'mouse', movementY: 5 });
+  await list.locator('button:nth-child(2).active').waitFor();
   // 手动翻到底再换查询，回车将选第一项，因此第一项必须重新可见。
   await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
   assert.ok(await list.evaluate(el => el.scrollTop > 0));
   await input.fill('s');
   assert.equal(await list.locator('.active').count(), 0);
   assert.equal(await list.evaluate(el => el.scrollTop), 0);
+  const last = options.last();
+  const expected = await last.locator('b').innerText();
+  const nextCount = await options.count();
+  for (let i = 0; i < nextCount; i++) await input.press('ArrowDown');
+  await options.first().dispatchEvent('mousemove', { movementX: 0, movementY: 0 });
+  await page.route('**/api/daily/guess', route => route.abort());
+  const [request] = await Promise.all([
+    page.waitForRequest(r => r.url() === api + '/api/daily/guess' && r.method() === 'POST'),
+    input.press('Enter'),
+  ]);
+  assert.equal(request.postDataJSON().name, expected);
 });
 
 for (const giveUp of [false, true]) {

@@ -81,6 +81,7 @@ export function GameSearch({
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const keyboardSelection = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
 
   // 展示和回车共用当前输入的候选，避免快速补全后提交上一轮结果。
   const results = useMemo(() => isComposing ? [] : rankResults(query).filter(c => !guessedIds.has(c.id)),
@@ -119,6 +120,16 @@ export function GameSearch({
     inputRef.current?.focus();
   };
 
+  // 滚动会让新选项移到静止指针下。WebKit 的 movementX/Y 还可能恒为零。
+  const moveOverOption = (e: React.PointerEvent, id: string) => {
+    if (e.pointerType !== 'mouse') return;
+    const last = pointer.current;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (!e.movementX && !e.movementY && (!last || (last.x === e.clientX && last.y === e.clientY))) return;
+    keyboardSelection.current = false;
+    setSelectedId(id);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (isComposing || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
 
@@ -127,6 +138,7 @@ export function GameSearch({
       e.preventDefault();
       const next = selectedIndex + (e.key === 'ArrowDown' ? 1 : -1);
       keyboardSelection.current = true;
+      pointer.current = null;
       setShowDropdown(true);
       setSelectedId(results[Math.max(0, Math.min(next, results.length - 1))].id);
     } else if (e.key === 'Enter') {
@@ -152,6 +164,7 @@ export function GameSearch({
         type="text"
         value={query}
         onChange={e => {
+          pointer.current = null;
           setQuery(e.target.value);
           setSelectedId(null);
           setShowDropdown(true);
@@ -175,10 +188,7 @@ export function GameSearch({
               onClick={() => selectChar(char)}
               disabled={disabled || pending}
               className={i === selectedIndex ? 'opt active' : 'opt'}
-              onMouseMove={() => {
-                keyboardSelection.current = false;
-                setSelectedId(char.id);
-              }}
+              onPointerMove={e => moveOverOption(e, char.id)}
             >
               <b>{char.name}</b>
               <span className="od">{char.class}</span>

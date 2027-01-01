@@ -1,0 +1,29 @@
+/* 只有状态变化时才动。保留静态极光、标题渐变、游戏反馈和加载指示。 */
+.motes, .home-hero .sweep { display: none; }
+.aurora, .home-hero .orb, .home-hero .kdot, .home-hero .home-title,
+.home-page .menu-card::before, .bday-dot, .bday-art img {
+  animation: none !important;
+}
+
+/* 直接展示标题、说明和入口。用短促的抬起与按压反馈替代反复扫光。 */
+.home-page .hero-kicker, .home-page .hero-subtitle, .home-page .home-hero .muted,
+.home-page .menu-card, .home-page .menu-card:hover::after {
+  animation: none !important;
+}
+.home-page .menu-card, .home-page .menu-icon {
+  transition: transform 140ms ease-out, border-color 140ms ease-out !important;
+}
+
+/* 在线标记和低时限保留原来的颜色、数字与文本。 */
+.pulse, .hud .n.low, .big-num { animation: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-page .menu-card, .home-page .menu-icon, .home-page .bchip,
+  .home-page .menu-card:hover, .home-page .menu-card:hover .menu-icon {
+    transform: none !important;
+    transition: none !important;
+  }
+  .animate-surface, .home-page .home-hero h1, .opp-grid tr,
+  .emoji-lg, .dhero.sm, .skeleton { animation: none !important; }
+  .scroll-slider-container { scroll-behavior: auto !important; }
+}

@@ -1,18 +1,7 @@
 import type { Enemy, EnemyDifficulty, EnemyGuessComparisons, EnemyGuessResult, GuessStatus } from '@/types/enemy';
-import { pinyin } from 'pinyin-pro';
+import searchIndex from '@/data/generated/enemies-py.json';
 
-// 预计算拼音索引（模块级缓存，仅计算一次）
-const pinyinCache = new Map<number, { py: string; initials: string }>();
-function getEnemyPinyin(e: Enemy): { py: string; initials: string } {
-  const cached = pinyinCache.get(e.id);
-  if (cached) return cached;
-  const pyArr = pinyin(e.name, { toneType: 'none', type: 'array' }) as string[];
-  const py = pyArr.join('');
-  const initials = pyArr.map(s => s[0] || '').join('');
-  const result = { py, initials };
-  pinyinCache.set(e.id, result);
-  return result;
-}
+const phonetics: Record<string, string[]> = searchIndex;
 
 // 评级序列（SS→E）
 const RATING_ORDER = ['SS', 'S+', 'S', 'A+', 'A', 'B+', 'B', 'C', 'D', 'E'];
@@ -126,7 +115,7 @@ export function searchEnemies(enemies: Enemy[], query: string): Enemy[] {
   for (const e of enemies) {
     const nameLow = e.name.toLowerCase();
     const nameEnLow = (e.nameEn || '').toLowerCase();
-    const { py, initials } = getEnemyPinyin(e);
+    const [py, initials] = phonetics[e.name];
 
     // 精确匹配：中文名
     if (nameLow === q) { ranked.push({ enemy: e, score: 100 }); continue; }

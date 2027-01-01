@@ -1,22 +1,15 @@
 'use client';
 
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
-import { pinyin } from 'pinyin-pro';
+import searchIndex from '@/data/generated/characters-py.json';
 import type { Character } from '@/types/character';
 import { findCharacterByName } from '@/lib/game-engine';
 import charactersData from '@/data/characters.json';
 
 const allCharacters: Character[] = charactersData as Character[];
 
-// 预计算拼音索引
-const pinyinIndex = new Map<Character, string[]>();
-function getPinyin(c: Character): string[] {
-  if (pinyinIndex.has(c)) return pinyinIndex.get(c)!;
-  const py = pinyin(c.name, { toneType: 'none', type: 'array' });
-  const initials = py.map(s => s[0]).join('');
-  pinyinIndex.set(c, [py.join(''), initials]);
-  return [py.join(''), initials];
-}
+// 与角色数据同时构建，首个按键只需读取检索串。
+const phonetics: Record<string, string[]> = searchIndex;
 
 function rankResults(query: string): Character[] {
   const q = query.trim().toLowerCase();
@@ -27,7 +20,7 @@ function rankResults(query: string): Character[] {
   for (const c of allCharacters) {
     const nameLow = c.name.toLowerCase();
     const nameEnLow = c.nameEn.toLowerCase();
-    const [py, initials] = getPinyin(c);
+    const [py, initials] = phonetics[c.name];
 
     // 精确匹配
     if (nameLow === q || nameEnLow === q) { ranked.push({ char: c, score: 100 }); continue; }

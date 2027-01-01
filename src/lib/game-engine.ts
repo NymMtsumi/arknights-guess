@@ -154,22 +154,34 @@ export function findCharacterByName(characters: Character[], name: string): Char
   );
 }
 
-/**
- * 核心游戏逻辑：对比猜测和目标
- */
+/** 人机预热与棋盘共用同一套判定。顺序固定，阵营比较有方向性。 */
+export function compareCell(key: keyof GuessComparisons, target: Character, guess: Character): GuessStatus {
+  switch (key) {
+    case 'class': return compareAttribute(target.class, guess.class);
+    case 'subclass': return compareSubclass(target.subclass, target.class, guess.subclass, guess.class);
+    case 'faction': return compareFaction(target.faction, guess.faction);
+    case 'rarity': return compareRarity(target.rarity, guess.rarity);
+    case 'race': return compareAttribute(target.race, guess.race);
+    case 'gender': return compareAttribute(target.gender, guess.gender);
+    case 'releaseYear': return compareYear(target.releaseYear || 0, guess.releaseYear || 0);
+    case 'tags': return compareTags(target.tags || [], guess.tags || []);
+    case 'position': return comparePosition(target.position, guess.position);
+    case 'artist': return compareArtist(target.artist, guess.artist);
+  }
+}
+
 export function compareGuess(target: Character, guess: Character): GuessComparisons {
   return {
-    class: compareAttribute(target.class, guess.class),
-    subclass: compareSubclass(target.subclass, target.class, guess.subclass, guess.class),
-    faction: compareFaction(target.faction, guess.faction),
-    rarity: compareRarity(target.rarity, guess.rarity),
-    race: compareAttribute(target.race, guess.race),
-    gender: compareAttribute(target.gender, guess.gender),
-    releaseYear: compareYear(target.releaseYear || 0, guess.releaseYear || 0),
-    tags: compareTags(target.tags || [], guess.tags || []),
-    position: comparePosition(target.position, guess.position),
-    // 画师：只有自建房会渲染这一列，其余模式算了但不用（不渲染 = 无行为变化）。
-    artist: compareArtist(target.artist, guess.artist),
+    class: compareCell('class', target, guess),
+    subclass: compareCell('subclass', target, guess),
+    faction: compareCell('faction', target, guess),
+    rarity: compareCell('rarity', target, guess),
+    race: compareCell('race', target, guess),
+    gender: compareCell('gender', target, guess),
+    releaseYear: compareCell('releaseYear', target, guess),
+    tags: compareCell('tags', target, guess),
+    position: compareCell('position', target, guess),
+    artist: compareCell('artist', target, guess),
   };
 }
 

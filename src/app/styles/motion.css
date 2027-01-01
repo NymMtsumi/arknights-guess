@@ -1,13 +1,8 @@
 /* ============================================
    关键帧动画
    游戏反馈类动画包裹在 prefers-reduced-motion 中（无障碍）
-   纯装饰类动画（ambient-drift / surface-enter）不影响可用性，不包裹
+   弹窗过渡在减弱动态时由 performance.css 统一关闭
    ============================================ */
-@keyframes ambient-drift {
-  0% { transform: translate3d(-2%, -1%, 0) rotate(-2deg) scale(1); }
-  100% { transform: translate3d(3%, 2%, 0) rotate(3deg) scale(1.08); }
-}
-
 @keyframes surface-enter {
   from { opacity: 0; transform: translate3d(0, 16px, 0); }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -23,63 +18,13 @@
    ============================================ */
 @media (prefers-reduced-motion: no-preference) {
 
-  /* --- 次数告急文字脉冲 --- */
-  @keyframes urgent-pulse {
-    0%, 100% { opacity: 1; text-shadow: 0 0 0 rgba(255, 101, 120, 0); }
-    50% { opacity: 0.72; text-shadow: 0 0 18px rgba(255, 101, 120, 0.7); }
+  /* 整行同时给出反馈，短暂淡入，不让最后一列排队等待。 */
+  @keyframes guess-appear {
+    from { opacity: .55; }
+    to { opacity: 1; }
   }
-
-  /* --- 猜对干员 — 金色光效闪烁 --- */
-  @keyframes golden-flash {
-    0%   { box-shadow: inset 0 0 0 rgba(255, 215, 0, 0); }
-    20%  { box-shadow: inset 0 0 60px rgba(255, 215, 0, 0.65); }
-    45%  { box-shadow: inset 0 0 20px rgba(255, 215, 0, 0.2); }
-    70%  { box-shadow: inset 0 0 50px rgba(255, 215, 0, 0.5); }
-    100% { box-shadow: inset 0 0 0 rgba(255, 215, 0, 0); }
-  }
-
-  .guess-row-winner {
-    animation: golden-flash 0.6s ease-out 3 both;
-  }
-
-  .guess-row-winner td:first-child {
-    animation: golden-flash-name 1.2s ease-out both;
-  }
-
-  @keyframes golden-flash-name {
-    0%   { background: var(--correct); }
-    30%  { background: #ffd700; color: #000; }
-    70%  { background: var(--correct); }
-    100% { background: var(--correct); }
-  }
-
-  /* --- 胜利波浪：猜对行每格依次弹跳（来自 Wordle dance） --- */
-  @keyframes cell-dance {
-    0%   { transform: translateY(0); }
-    20%  { transform: translateY(-55%); }
-    40%  { transform: translateY(5%); }
-    60%  { transform: translateY(-25%); }
-    80%  { transform: translateY(2.5%); }
-    90%  { transform: translateY(-5%); }
-    100% { transform: translateY(0); }
-  }
-
-  .guess-row-winner td {
-    animation: cell-dance 0.55s ease-in-out backwards;
-    /* backwards: 避免 translateY(0) 持久化 GPU 层导致渲染偏移 */
-  }
-
-  /* --- 逐格交错揭示：新行每格依次淡入+缩放（来自 csgofriberg cell-reveal） --- */
-  @keyframes cell-reveal {
-    from { opacity: 0; transform: scale(0.94); }
-    to   { opacity: 1; transform: scale(1); }
-  }
-
-  .guess-row-newest td {
-    animation: cell-reveal 0.28s ease-out backwards;
-    /* backwards: 延迟期保持 from 状态，动画结束后释放（不持久化 scale）
-       避免 GPU 合成层导致 border-collapse 下 1px 渲染偏移 */
-  }
+  .guess-row-newest { animation: guess-appear 140ms ease-out; }
+  .guess-row-winner { animation: guess-appear 200ms ease-out; }
 
   /* --- 搜索框抖动：无效猜测反馈（来自 Wordle shake） --- */
   @keyframes shake-input {
@@ -93,22 +38,6 @@
 
   .game-search-input.shake {
     animation: shake-input 0.28s ease-in-out;
-  }
-
-  /* --- 次数告急 — 搜索框红色脉冲 --- */
-  @keyframes danger-border-pulse {
-    0%, 100% {
-      border-color: var(--danger);
-      box-shadow: 0 0 0 rgba(255, 101, 120, 0);
-    }
-    50% {
-      border-color: var(--danger);
-      box-shadow: 0 0 12px rgba(255, 101, 120, 0.35);
-    }
-  }
-
-  .game-search-input.low-guesses {
-    animation: danger-border-pulse 1.6s ease-in-out infinite;
   }
 
   /* --- 连胜提示弹入 --- */
@@ -215,8 +144,7 @@
 /* 无障碍降级：减少动效偏好时关闭所有动画与过渡 */
 @media (prefers-reduced-motion: reduce) {
   .guess-row-winner,
-  .guess-row-winner td,
-  .guess-row-newest td,
+  .guess-row-newest,
   .game-search-input.shake,
   .game-search-input.low-guesses,
   .skeleton,
@@ -225,10 +153,6 @@
   }
   .streak-badge {
     animation: none !important;
-    opacity: 1;
-    transform: scale(1);
-  }
-  .guess-row-newest td {
     opacity: 1;
     transform: scale(1);
   }
@@ -245,7 +169,8 @@
   }
 }
 
-/* low-guesses focus 样式保持在外面（不受动效影响）*/
+/* 剩余次数告急由常驻红色边框表达，保留输错时的独立反馈。 */
+.game-search-input.low-guesses { border-color: var(--danger) !important; }
 .game-search-input.low-guesses:focus {
   border-color: var(--danger) !important;
   box-shadow: 0 0 14px rgba(255, 101, 120, 0.3) !important;

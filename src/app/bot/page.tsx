@@ -10,7 +10,7 @@ import {
   BOT_FIRST_DELAY_MS, BOT_FIRST_MOVE_ON_PLAYER_GUESS, BOT_MAX_GUESSES, BOT_POOL_DIFFICULTY,
   BOT_ROUND_TIME, BOT_TICK_MS,
   BOT_TIER_MAX_GUESSES,
-  botDelayMs, botLearn, botPick, createBrain, pickBotIdentity, warmUp,
+  botDelayMs, botLearn, botPick, createBrain, pickBotIdentity, warmUpStep,
   type BotBrain, type BotTier,
 } from '@/lib/bot-engine';
 import { BotMenu } from '@/components/bot/BotMenu';
@@ -336,29 +336,16 @@ export default function BotPage() {
     setStage('playing');
   }, []);
 
-  /**
-   * 菜单期预热 `openingOrder`（每档一次 432x432 全量排序，实测 ~0.25s）。
-   *
-   * 不预热的话，这笔开销落在**首局首猜的那一拍**上 —— 玩家看到的是「开局后 1.5 秒卡一下」。
-   * 放到菜单期，卡顿发生在还没有对局的时候，且只在第一次进页 / 换档时付一次。
-   */
+  // 每批之间让浏览器处理输入与绘制。开局后允许续算，换档或离开页面则取消。
   useEffect(() => {
-    if (stage !== 'menu') return;
-    const id = setTimeout(() => {
-      // ⚠️ 走引擎的 warmUp 而不是在这里调 botPick —— check-bot-isolation.mjs 第 5 条
-      //    要求 botPick 的实参恰好是 1 个 *.brain（那扇门是「顺手把答案传进来」）。
-      try { warmUp(tier, roster); } catch { /* 预热失败不影响对局 */ }
-    }, 50);
-    return () => clearTimeout(id);
-  }, [stage, tier]);
+    const step = () => {
+      if (!warmUpStep(tier, roster)) timer = window.setTimeout(step, 0);
+    };
+    let timer = window.setTimeout(step, 32);
+    return () => window.clearTimeout(timer);
+  }, [tier]);
 
   const startMatch = useCallback(() => {
-    // 🔴 2026-10-18：开局前再预热一次，**保证**首猜不是冷的。
-    //    菜单里的预热走 50ms 定时器；玩家若在 50ms 内就点「开始」（或选了档立刻开局），
-    //    那次预热会被 effect 的 cleanup 取消 —— 而噩梦的首猜是「玩家一落子就立刻执行」，
-    //    冷缓存会让那一拍在主线程算 ~300ms（仍 <3s，但没必要）。
-    //    warmUp 是幂等的：缓存已在时 `openingOrder` 直接返回，开销 ~0。
-    try { warmUp(tier, roster); } catch { /* 预热失败不影响对局 */ }
     const identity = pickBotIdentity(roster);
     matchRef.current = {
       tier, botIdentity: identity, myWins: 0, botWins: 0, myTotalGuesses: 0,

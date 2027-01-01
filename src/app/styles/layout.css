@@ -54,22 +54,6 @@ html[data-theme="blast"] body {
     var(--bg);
 }
 
-/* Blast 主题的 body::before 浮动光效 */
-html[data-theme="blast"] body::before {
-  position: fixed;
-  inset: -25vmax;
-  z-index: 0;
-  content: '';
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 30% 28%, rgba(40, 200, 204, 0.04), transparent 18%),
-    radial-gradient(circle at 72% 22%, rgba(10, 74, 77, 0.05), transparent 16%),
-    radial-gradient(circle at 64% 62%, rgba(240, 160, 64, 0.025), transparent 18%),
-    radial-gradient(circle at 82% 74%, rgba(162, 129, 255, 0.05), transparent 16%);
-  filter: blur(18px);
-  animation: ambient-drift 18s ease-in-out infinite alternate;
-}
-
 button, input, select, textarea {
   font: inherit;
 }

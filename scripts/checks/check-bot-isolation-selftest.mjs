@@ -70,13 +70,13 @@ const CASES = [
   {
     name: 'E4 偷 import 一个 store 必须红',
     file: 'engine', want: 'red',
-    from: `import { compareGuess } from './game-engine';`,
-    to: `import { compareGuess } from './game-engine';\nimport { useGameStore } from '@/stores/game-store';`,
+    from: `import { compareCell, compareGuess } from './game-engine';`,
+    to: `import { compareCell, compareGuess } from './game-engine';\nimport { useGameStore } from '@/stores/game-store';`,
   },
   {
     name: 'E5 摘掉 ./game-engine 的 import 必须红（正向断言）',
     file: 'engine', want: 'red',
-    from: `import { compareGuess } from './game-engine';`,
+    from: `import { compareCell, compareGuess } from './game-engine';`,
     to: ``,
   },
   {

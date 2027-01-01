@@ -76,6 +76,9 @@ node tests/bot-smoke.mjs
 echo "==> 全路由横切冒烟（UI，14 路由 × 3 档）"
 node tests/routes-smoke.mjs
 
+echo "==> 页面动效、静态资源和插画回退（UI）"
+node tests/render-budget.mjs
+
 echo "==> 跨页导航、颜色对比、登录与快速切榜（UI）"
 node tests/navigation-smoke.mjs
 

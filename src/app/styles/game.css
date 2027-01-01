@@ -237,8 +237,7 @@ html[data-theme="blast"] .gcell.no { color: #fff; }
 .sugg .se2 { font-family: var(--f-en); font-size: 10.5px; color: var(--text-3); letter-spacing: .06em; }
 .sugg .empty { padding: 14px; }
 
-/* 剩余次数告急时的红框 —— 原走内联样式，与 globals 的 low-guesses 脉冲动画配套。
-   ⚠️ 单靠动画的话，prefers-reduced-motion 下红框会整个消失，所以边框必须落在类上。 */
+/* 剩余次数告急时保持红框，兼容减弱动态效果。 */
 .search-input.dan { border-color: var(--danger); }
 .search-input.dan:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 

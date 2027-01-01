@@ -158,7 +158,7 @@ export default function DailyPage() {
           )}
           {dailyDate && (
             <div className={styles.mast}>
-              <Link className={styles.back} href="/" aria-label={t('game.back')} title={t('game.back')}>
+              <Link className={styles.back} href="/" prefetch={false} aria-label={t('game.back')} title={t('game.back')}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
               </Link>
               <div className={styles.identity}>

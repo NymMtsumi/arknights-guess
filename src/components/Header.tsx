@@ -39,6 +39,7 @@ export function Header() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <Link
           href="/"
+          prefetch={false}
           className="no-underline text-[var(--text)] flex items-center gap-2 hover:text-[var(--primary)] transition-colors"
         >
           <span
@@ -62,6 +63,7 @@ export function Header() {
         {user?.role === 'admin' && (
           <Link
             href="/admin"
+            prefetch={false}
             style={{
               background: 'transparent',
               color: 'var(--text-light)',

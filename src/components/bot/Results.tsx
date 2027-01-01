@@ -1,4 +1,5 @@
 import { ModeArt } from '@/components/ModeArt';
+import { RewardNotice } from '@/components/achievements/RewardNotice';
 import { useI18n } from '@/lib/i18n';
 import { drawArtIndex } from '@/lib/round-art';
 
@@ -52,6 +53,7 @@ export function BotMatchResult({ won, roundWin, myWins, botWins, startMatch, bac
     <div className="card text-center w-full max-w-[400px] mt-4" data-testid="bot-match-end">
       <ModeArt src={won ? '/icons/happy.png' : '/icons/error.png'} />
       <h2 className="scr-ttl mb-2" data-testid="bot-match-result">{won ? t('bot.matchWin') : t('bot.matchLose')}</h2>
+      <RewardNotice mode="bot" />
       {roundWin && (
         <p className="sec-note" data-testid="bot-final-answer">
           {t('multi.answerWithScore', { name: roundWin.targetName, score: roundWin.score })}

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 1440 720" role="img" aria-label="理一把战绩乘车券">
+<style>.sew{fill:none;stroke-linecap:round;stroke-dasharray:13 14;stroke-width:4}</style>
+<defs>
+<linearGradient id="butter" x1="0" y1="0" x2=".23" y2="1"><stop stop-color="#fffae9"/><stop offset=".5" stop-color="#fff7e7"/><stop offset="1" stop-color="#fbe8c9"/></linearGradient>
+<linearGradient id="jade" x1="0" x2="1" y1="1" y2=".3"><stop stop-color="#114d4c"/><stop offset="1" stop-color="#21716a"/></linearGradient>
+<path id="ticket-cut" d="M36 4H1083a27 27 0 0 0 54 0H1404Q1436 4 1436 36V684Q1436 716 1404 716H1137a27 27 0 0 0-54 0H36Q4 716 4 684V36Q4 4 36 4Z"/>
+<clipPath id="cut"><use href="#ticket-cut"/></clipPath>
+</defs>
+<g clip-path="url(#cut)" class="face">
+ <rect width="1440" height="720" fill="url(#butter)"/>
+ <rect width="1110" height="154" fill="url(#jade)"/>
+ <path d="M0 154H1110" stroke="#563420" opacity=".15" stroke-width="7"/>
+ <rect x="1110" width="330" height="720" fill="#dceddf"/>
+ <g class="sew"><path d="M22 170V671Q22 698 50 698H1068" stroke="#cca97f"/><path d="M1068 22H50Q22 22 22 49V137H1089" stroke="#c4d5bf"/><path d="M1152 22H1390Q1418 22 1418 50V670Q1418 698 1390 698H1152" stroke="#88ab95"/></g>
+ <path d="M1110 42V677" stroke="#806a4a" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 14" opacity=".7"/>
+ <g fill="#fff7de" color="#fff7de">
+ <g transform="translate(54 44) scale(1.14)"><g fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="33" r="19"/><path d="M32 51Q45 71 54 44"/><path d="M45 4L49 15L61 16L52 24L54 36L44 29L33 35L36 23L28 14L40 14Z" stroke-width="3.2" fill="#41c7b1"/><path d="M12 31Q13 26 18 23" stroke-width="3"/></g></g>
+ <rect x="863" y="48" width="187" height="60" rx="10" stroke="#ead8af" stroke-width="3" fill="none"/>
+ </g>
+ <path d="M466 265H630M590 232L636 265L590 298" fill="none" stroke="#925139" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M62 392H1049M62 599H1049" stroke="#9e7956" stroke-width="3" stroke-dasharray="7 7"/>
+ <g transform="translate(415 497) rotate(-11)" color="#a24130" fill="#a24130">
+ <circle r="82" fill="none" stroke="currentColor" stroke-width="5"/><circle r="74" fill="none" stroke="currentColor" stroke-width="2"/>
+ <path d="M-69 -26H69M-69 27H69" stroke="currentColor" stroke-width="3"/>
+ </g>
+ <path d="M555 566H1048" stroke="#1b6259" stroke-width="6" stroke-linecap="round"/>
+</g>
+<use href="#ticket-cut" fill="none" stroke="#6c4936" stroke-opacity=".54" stroke-width="4"/>
+</svg>

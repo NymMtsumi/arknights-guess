@@ -1,4 +1,4 @@
-// 路由冒烟：14 条路由 × 3 档（light / blast / 已登录），逐页打开并统计 pageerror / 资源 4xx / 破图。
+// 路由冒烟：15 条路由 × 3 档（light / blast / 已登录），逐页打开并统计 pageerror / 资源 4xx / 破图。
 // 对应验收标准①「每个模式每个页面能打开、无 JS 报错」—— 这是它的机器化守卫。
 //
 // 为什么不并进 solo/multiplayer/party-smoke：那三个各起一套后端+静态服务、
@@ -9,7 +9,7 @@
 // 本文件修过的四个缺陷（别把它们改回去）
 //
 // ① `await requireBuild()` 把返回值丢了 —— 它其实是**同步**的、失败时打印原因并返回
-//    false。不接结果的话，「没构建」时脚本照跑，14×3 条路由在 load 上挨个超时，
+//    false。不接结果的话，「没构建」时脚本照跑，15×3 条路由在 load 上挨个超时，
 //    最后报成一屏 NAV 错误，真正的原因（「请先构建：…」）被淹在下面。
 // ② 没有 try/finally —— 中途任何一处抛错都会跳过收尾，把后端留在 3101 上。
 //    且 `startBackend` / `startStaticServer` 原本在 try **之外** —— 起静态服务失败时
@@ -22,7 +22,7 @@
 //    `out/index.html` 并照样 `writeHead(200)`。实测 `/definitely-not-a-route-xyz`、
 //    `/_next/static/chunks/nope.js`、`/icons/menu-nope.png` 全部返回 200 且响应体
 //    与首页**逐字节相同**（16670 字节）=> 把某页删掉/改名而 ROUTES 里还留着，
-//    14×3 条**全部照绿**；连唯一的反向断言（登录态用户名必须出现）也会被满足 ——
+//    15×3 条**全部照绿**；连唯一的反向断言（登录态用户名必须出现）也会被满足 ——
 //    回退的首页同样渲染 <Header />。对不挂 Header 的四条路由（/profile /verify
 //    /reset-password /admin）则是整片无保护。
 //    现在改成**与本路由自己的产物逐字节对照**（`servedBody === out/<route>.html`）：
@@ -37,7 +37,7 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { startStaticServer, startBackend, makeDbPath, cleanupDb, requireBuild, requirePlaywright, newZhContext, killBackend, FRONTEND_ORIGIN, OUT_DIR, ROOT, WAIT_TIMEOUT, sleep } from './helpers.mjs';
 
-const ROUTES = ['/', '/game', '/enemy', '/multiplayer', '/party', '/daily', '/turtle', '/bot', '/leaderboard', '/stats', '/profile', '/verify', '/reset-password', '/admin'];
+const ROUTES = ['/', '/game', '/enemy', '/multiplayer', '/party', '/daily', '/turtle', '/bot', '/leaderboard', '/stats', '/achievements', '/profile', '/verify', '/reset-password', '/admin'];
 const THEMES = ['light', 'blast'];
 // 第三档：已登录 + 预置 localStorage。
 // 为什么必须单列一档：未登录时 localStorage 是空的，服务端预渲染与客户端首帧**恰好一致**，
@@ -53,7 +53,7 @@ const PASSES = [...THEMES.map((theme) => ({ label: theme, theme })), LOGGED_IN];
 // 海龟汤页不受「已登录用户名必须出现」这条反向断言保护，而那正是接住
 // 「渲染期读 localStorage 造成水合不匹配」的探针（V12 期间 Header 踩过一次）。
 // ⚠️ 这份清单会被 deriveExpected() 反向校验（见下方的漂移守卫），别手改到不一致。
-const HEADER_ROUTES = new Set(['/', '/game', '/enemy', '/multiplayer', '/party', '/daily', '/turtle', '/bot', '/leaderboard', '/stats']);
+const HEADER_ROUTES = new Set(['/', '/game', '/enemy', '/multiplayer', '/party', '/daily', '/turtle', '/bot', '/leaderboard', '/stats', '/achievements']);
 const PROBE_USER = 'routeprobe';
 
 /** 该路由**自己的产物**文件路径；没有产物返回 null。

@@ -73,7 +73,10 @@ node tests/turtle-smoke.mjs
 echo "==> 人机对战页面冒烟（UI）"
 node tests/bot-smoke.mjs
 
-echo "==> 全路由横切冒烟（UI，14 路由 × 3 档）"
+echo "==> 推理档案、历史补发、陈列与导出（UI）"
+node tests/achievements-smoke.mjs
+
+echo "==> 全路由横切冒烟（UI，15 路由 × 3 档）"
 node tests/routes-smoke.mjs
 
 echo "==> 页面动效、静态资源和插画回退（UI）"

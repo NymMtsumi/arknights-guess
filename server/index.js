@@ -256,6 +256,9 @@ async function handleRequest(req, res) {
 
     // User
     if (req.method === 'GET' && path === '/api/me') return await userRoutes.handleMe(req, res);
+    if (path === '/api/achievements' && (req.method === 'GET' || req.method === 'PATCH')) {
+      return await userRoutes.handleAchievements(req, res);
+    }
     if (req.method === 'POST' && path === '/api/sync') return await userRoutes.handleSync(req, res);
     if (req.method === 'POST' && path === '/api/link-player-key') return await userRoutes.handleLinkPlayerKey(req, res);
     if (req.method === 'PATCH' && path === '/api/me') return await userRoutes.handleUpdateProfile(req, res);

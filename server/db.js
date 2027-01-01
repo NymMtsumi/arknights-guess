@@ -26,6 +26,13 @@ export function initSchema(db) {
       timestamp TEXT DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS achievement_profiles (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      last_game_id INTEGER NOT NULL DEFAULT 0,
+      ledger TEXT,
+      showcase TEXT
+    );
+
     CREATE TABLE IF NOT EXISTS email_verifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -206,5 +213,7 @@ export function backfillGamesUserId(db, userId, playerKey) {
         WHERE g2.user_id = ? AND g2.daily_date = games.daily_date AND g2.daily_date IS NOT NULL
       )
   `).run(userId, playerKey, userId);
+  // 游客认领可能改变游标之前的战绩归属。只让该账号重算，保留陈列设置。
+  if (res.changes) db.prepare('UPDATE achievement_profiles SET ledger = NULL WHERE user_id = ?').run(userId);
   return res.changes;
 }

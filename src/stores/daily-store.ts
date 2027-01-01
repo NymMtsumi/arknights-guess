@@ -4,6 +4,7 @@ import { findCharacterByName } from '@/lib/game-engine';
 import charactersData from '@/data/characters.json';
 import { apiCall, getPlayerKey, getToken, AuthError } from '@/lib/auth';
 import { DAILY_MAX_GUESSES } from '../../shared/game-rules.js';
+import { beginSettlement, restoreGuestDaily, type Rewards } from '@/lib/achievements/client';
 
 const characters = charactersData as Character[];
 export type DailyMark = 'won' | 'lost' | 'skipped' | null;
@@ -13,6 +14,7 @@ export interface DailyProgress {
 }
 
 export interface DailyResult {
+  timestamp?: string;
   won: boolean;
   guessCount: number;
   targetName?: string;
@@ -33,6 +35,7 @@ interface DailyStatusResponse {
 }
 
 interface DailyGuessResponse {
+  rewards?: Rewards;
   player_key?: string;
   comparisons?: Record<string, string>;
   won: boolean;
@@ -139,6 +142,13 @@ export const useDailyStore = create<DailyState>((set, get) => {
         return;
       }
       const now = Date.now();
+      if (!owner && data.progress) restoreGuestDaily(data.date, data.progress);
+      if (data.played && data.result) {
+        const { timestamp, won, guessCount } = data.result;
+        beginSettlement(timestamp ? {
+          mode: 'daily', dailyDate: data.date, won, guessCount, timestamp: Date.parse(timestamp),
+        } : null, true);
+      }
       const history = data.inProgress && Array.isArray(data.history) ? data.history : [];
       const guesses: GuessResult[] = history.flatMap((h, i) => {
         const character = typeof h?.name === 'string' && findCharacterByName(characters, h.name);
@@ -199,6 +209,10 @@ export const useDailyStore = create<DailyState>((set, get) => {
         character, comparisons: toGuessComparisons(data.comparisons || {}), timestamp: Date.now(),
       }] : state.guesses;
       if (done) {
+        beginSettlement({
+          mode: 'daily', dailyDate: state.dailyDate, timestamp: Date.now(),
+          won: data.won, guessCount: data.guessCount,
+        })(data);
         set({
           status: 'completed', guesses, remainingGuesses: 0, progress: data.progress,
           result: { won: data.won, guessCount: data.guessCount, targetName: data.target?.name, grid: data.grid },

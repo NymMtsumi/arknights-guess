@@ -7,6 +7,7 @@ import { Footer } from '@/components/Footer';
 import { GameSearch } from '@/components/GameSearch';
 import { QuestionPicker } from '@/components/QuestionPicker';
 import { saveTurtleStats } from '@/lib/stats';
+import { RewardNotice } from '@/components/achievements/RewardNotice';
 import { useTurtleStore, turtlePool } from '@/stores/turtle-store';
 import { MAX_ATTEMPTS, remainingAttempts } from '@/lib/turtle-engine';
 import { FIELD_LABEL_KEY, LEVEL_CLASS, LEVEL_KEY, formatOption } from '@/lib/turtle-ui';
@@ -214,6 +215,7 @@ export default function TurtlePage() {
           {!playing && target && (
             <div className="card" style={{ marginTop: 0, marginBottom: '16px' }}>
               <h3 className="card-sub">{t('turtle.answerTitle')}</h3>
+              <RewardNotice mode="turtle" />
               <p data-testid="turtle-answer" style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700 }}>
                 {target.name}
               </p>

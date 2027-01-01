@@ -8,9 +8,12 @@ import { fetchMe, updateProfile, AuthError, clearAuth, logout } from '@/lib/auth
 import type { MeResponse, UpdateProfileResponse } from '@/lib/auth';
 import { useI18n } from '@/lib/i18n';
 import { errorMessage } from '@/lib/error-utils';
+import { useArchive } from './achievements/useArchive';
+import { ProfileShowcase } from './achievements/ProfileShowcase';
 
 export function ProfilePage() {
   const router = useRouter();
+  const { archive, isGuest } = useArchive();
   const { t } = useI18n();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -131,18 +134,19 @@ export function ProfilePage() {
             ) : null}
           </span>
         </div>
-        <div className="kv">
+        {!archive?.ticket.registered && <div className="kv">
           <span className="lb">{t('profile.registeredAt')}</span>
           <span className="vl mono">{user.created_at?.slice(0, 10) || '-'}</span>
-        </div>
+        </div>}
       </div>
 
+      <ProfileShowcase archive={isGuest ? undefined : archive} nickname={user.nickname || user.username} />
       {/* 游戏统计 */}
       {stats && (
         <div className="stats stats-3" style={{ marginBottom: '20px' }}>
           <div className="stat">
-            <div className="lb">{t('profile.totalGames')}</div>
-            <div className="vl">{stats.totalGames}</div>
+            <div className="lb">{t(archive ? 'stats.winRate' : 'profile.totalGames')}</div>
+            <div className="vl">{archive ? (stats.totalGames ? (100 * stats.wins / stats.totalGames).toFixed(1) + '%' : '—') : stats.totalGames}</div>
           </div>
           <div className="stat">
             <div className="lb">{t('profile.wins')}</div>

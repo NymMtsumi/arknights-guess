@@ -1,0 +1,124 @@
+/* 每个主题共用小图和详情图。只在打开详情时引用对应的大图。 */
+.medal { display: inline-grid; place-items: center; vertical-align: middle; flex: none; width: 100%; aspect-ratio: 1; }
+.medal::before { content: ""; display: block; background: var(--tile) no-repeat; }
+.medal[data-detail]::before { background-image: var(--large); }
+.medal[data-locked] { filter: grayscale(.85); opacity: .63; }
+.medal[data-badge="secret"] { filter: grayscale(.32); opacity: .87; }
+
+.medal[data-badge="first"],
+.medal[data-badge="istina"] {
+  --tile: url("/achievements/initial-small.webp");
+  --large: url("/achievements/initial-large.webp");
+}
+.medal[data-badge="first"]::before { width: 87.8%; height: 77.187%; background-size: 229.67% 261.25%; background-position: 7.345% 8.527%; }
+.medal[data-badge="istina"]::before { width: 85.366%; height: 87.8%; background-size: 255.397% 248.317%; background-position: 91.481% 6.542%; }
+
+.medal[data-badge="week"],
+.medal[data-badge="week-gold"] {
+  --tile: url("/achievements/ticket-small.webp");
+  --large: url("/achievements/ticket-large.webp");
+}
+.medal[data-badge="week"]::before { width: 87.8%; height: 77.807%; background-size: 226.854% 127.994%; background-position: 3.931% 73.196%; }
+.medal[data-badge="week-gold"]::before { width: 87.8%; height: 83.123%; background-size: 214.77% 113.427%; background-position: 97.679% 50.476%; }
+
+.medal[data-badge="third"],
+.medal[data-badge="last"],
+.medal[data-badge="bullseye"],
+.medal[data-badge="expert"],
+.medal[data-badge="run"],
+.medal[data-badge="run-gold"],
+.medal[data-badge="precise"],
+.medal[data-badge="roster"],
+.medal[data-badge="roster-gold"] {
+  --tile: url("/achievements/classic-small.webp");
+  --large: url("/achievements/classic-large.webp");
+}
+.medal[data-badge="third"]::before { width: 83.54%; height: 87.8%; background-size: 355.241% 338.005%; background-position: 5.216% 4.077%; }
+.medal[data-badge="last"]::before { width: 69.825%; height: 87.8%; background-size: 413.861% 329.134%; background-position: 49.527% 3.551%; }
+.medal[data-badge="bullseye"]::before { width: 87.8%; height: 59.884%; background-size: 321.538% 471.429%; background-position: 95.486% 10.121%; }
+.medal[data-badge="expert"]::before { width: 87.8%; height: 82.909%; background-size: 332.626% 352.247%; background-position: 4.333% 49.777%; }
+.medal[data-badge="run"]::before { width: 87.8%; height: 78.996%; background-size: 349.304% 388.235%; background-position: 49.385% 50.161%; }
+.medal[data-badge="run-gold"]::before { width: 87.8%; height: 79.996%; background-size: 309.63% 339.837%; background-position: 97.173% 48.023%; }
+.medal[data-badge="precise"]::before { width: 82.948%; height: 87.8%; background-size: 349.304% 330%; background-position: 5.81% 95.652%; }
+.medal[data-badge="roster"]::before { width: 85.462%; height: 87.8%; background-size: 381.155% 371.006%; background-position: 47.892% 93.45%; }
+.medal[data-badge="roster-gold"]::before { width: 87.8%; height: 74.212%; background-size: 298.571% 353.239%; background-position: 97.122% 92.992%; }
+
+.medal[data-badge="today"],
+.medal[data-badge="dawn"],
+.medal[data-badge="early"],
+.medal[data-badge="sunset"],
+.medal[data-badge="month"],
+.medal[data-badge="month-gold"] {
+  --tile: url("/achievements/daily-small.webp");
+  --large: url("/achievements/daily-large.webp");
+}
+.medal[data-badge="today"]::before { width: 71.754%; height: 87.8%; background-size: 385.93% 210.267%; background-position: 6.063% 3.352%; }
+.medal[data-badge="dawn"]::before { width: 87.8%; height: 75.173%; background-size: 345.169% 268.766%; background-position: 48.946% 10.264%; }
+.medal[data-badge="early"]::before { width: 73.388%; height: 87.8%; background-size: 396.899% 221.166%; background-position: 95.126% 3.743%; }
+.medal[data-badge="sunset"]::before { width: 75.285%; height: 87.8%; background-size: 398.961% 228.062%; background-position: 4.518% 94.957%; }
+.medal[data-badge="month"]::before { width: 85.056%; height: 87.8%; background-size: 381.141% 246.154%; background-position: 48.544% 92.599%; }
+.medal[data-badge="month-gold"]::before { width: 86.108%; height: 87.8%; background-size: 335.371% 219.272%; background-position: 95.64% 91.562%; }
+
+.medal[data-badge="question"],
+.medal[data-badge="brief"],
+.medal[data-badge="brief-gold"],
+.medal[data-badge="verdict"],
+.medal[data-badge="silent"],
+.medal[data-badge="analyst"] {
+  --tile: url("/achievements/witness-small.webp");
+  --large: url("/achievements/witness-large.webp");
+}
+.medal[data-badge="question"]::before { width: 80.703%; height: 87.8%; background-size: 385.93% 236.49%; background-position: 4.657% 8.291%; }
+.medal[data-badge="brief"]::before { width: 87.8%; height: 77.348%; background-size: 332.468% 251.597%; background-position: 49.348% 10.049%; }
+.medal[data-badge="brief-gold"]::before { width: 87.8%; height: 77.766%; background-size: 313.469% 235.945%; background-position: 97.228% 5.763%; }
+.medal[data-badge="verdict"]::before { width: 87.8%; height: 86.193%; background-size: 351.487% 238.695%; background-position: 3.913% 92.941%; }
+.medal[data-badge="silent"]::before { width: 87.8%; height: 74.96%; background-size: 330.323% 257.935%; background-position: 49.393% 89.793%; }
+.medal[data-badge="analyst"]::before { width: 87.408%; height: 87.8%; background-size: 344.395% 228.571%; background-position: 94.954% 94.444%; }
+
+.medal[data-badge="circuit"],
+.medal[data-badge="gear"],
+.medal[data-badge="override"],
+.medal[data-badge="nightmare"],
+.medal[data-badge="spectrum"],
+.medal[data-badge="orbit"] {
+  --tile: url("/achievements/circuit-small.webp");
+  --large: url("/achievements/circuit-large.webp");
+}
+.medal[data-badge="circuit"]::before { width: 76.093%; height: 87.8%; background-size: 381.141% 220.215%; background-position: 5.384% 4.114%; }
+.medal[data-badge="gear"]::before { width: 87.8%; height: 76.825%; background-size: 325.424% 247.942%; background-position: 48.59% 9.165%; }
+.medal[data-badge="override"]::before { width: 80.372%; height: 87.8%; background-size: 363.981% 222.126%; background-position: 95.691% 3.375%; }
+.medal[data-badge="nightmare"]::before { width: 55.57%; height: 87.8%; background-size: 512% 216.034%; background-position: 8.738% 95.455%; }
+.medal[data-badge="spectrum"]::before { width: 76.975%; height: 87.8%; background-size: 400% 233.79%; background-position: 49.045% 91.468%; }
+.medal[data-badge="orbit"]::before { width: 87.8%; height: 75.721%; background-size: 315.4% 243.81%; background-position: 97.998% 91.06%; }
+
+.medal[data-badge="duel"],
+.medal[data-badge="victor"],
+.medal[data-badge="sweep"],
+.medal[data-badge="reverse"],
+.medal[data-badge="arena"],
+.medal[data-badge="trio"] {
+  --tile: url("/achievements/match-small.webp");
+  --large: url("/achievements/match-large.webp");
+}
+.medal[data-badge="duel"]::before { width: 87.8%; height: 58.845%; background-size: 326.809% 325.079%; background-position: 2.158% 18.195%; }
+.medal[data-badge="victor"]::before { width: 60.842%; height: 87.8%; background-size: 472.615% 218.337%; background-position: 49.546% 2.523%; }
+.medal[data-badge="sweep"]::before { width: 74.02%; height: 87.8%; background-size: 408.511% 229.596%; background-position: 94.741% 5.363%; }
+.medal[data-badge="reverse"]::before { width: 81.23%; height: 87.8%; background-size: 376.471% 232.2%; background-position: 4.344% 92.796%; }
+.medal[data-badge="arena"]::before { width: 87.8%; height: 85.443%; background-size: 343.624% 235.402%; background-position: 49.219% 93.039%; }
+.medal[data-badge="trio"]::before { width: 87.8%; height: 81.157%; background-size: 314.11% 226.549%; background-position: 98.376% 95.804%; }
+
+.medal[data-badge="notes"],
+.medal[data-badge="volume"],
+.medal[data-badge="again"],
+.medal[data-badge="secret"],
+.medal[data-badge="paths"],
+.medal[data-badge="paths-gold"] {
+  --tile: url("/achievements/notes-small.webp");
+  --large: url("/achievements/notes-large.webp");
+}
+.medal[data-badge="notes"]::before { width: 87.8%; height: 87.402%; background-size: 348.299% 233.257%; background-position: 2.009% 5.47%; }
+.medal[data-badge="volume"]::before { width: 71.085%; height: 87.8%; background-size: 415.135% 224.07%; background-position: 49.914% 5.467%; }
+.medal[data-badge="again"]::before { width: 87.8%; height: 79.818%; background-size: 358.042% 262.564%; background-position: 96.025% 7.886%; }
+.medal[data-badge="secret"]::before { width: 70.162%; height: 87.8%; background-size: 424.309% 226.049%; background-position: 6.303% 95.447%; }
+.medal[data-badge="paths"]::before { width: 86.34%; height: 87.8%; background-size: 371.014% 243.23%; background-position: 48.574% 93.367%; }
+.medal[data-badge="paths-gold"]::before { width: 85.387%; height: 87.8%; background-size: 333.913% 216.49%; background-position: 97.398% 92.377%; }

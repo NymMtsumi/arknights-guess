@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RewardNotice } from '@/components/achievements/RewardNotice';
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { downloadCard, shareCard, shareText } from '@/lib/daily-share';
@@ -154,6 +155,7 @@ export function DailyReport({ date, result, target }: {
           </div>
         )}
       </div>
+      <RewardNotice mode="daily" />
       <SharePanel key={locale} card={card} />
       <NextSteps />
     </article>

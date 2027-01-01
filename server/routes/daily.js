@@ -4,6 +4,7 @@ import { findCharByName, compareGuess, isWin } from '../game-engine.js';
 import { DAILY_COLUMNS, DAILY_MAX_GUESSES } from '../../shared/game-rules.js';
 import { dailyGrid, dailyProgress, todayResult } from '../services/daily-report.js';
 import { guessLogFromNames } from '../services/guess-log.js';
+import { settlementRewards } from '../services/achievements.js';
 
 function guestCookie(key) {
   return key ? { 'Set-Cookie': 'player_key=' + key + '; SameSite=Lax; Secure; Path=/; Max-Age=94608000; HttpOnly' } : {};
@@ -192,16 +193,17 @@ export function registerDailyRoutes({ db, verifyToken, checkRateLimit, getClient
     const guessLog = guessLogFromNames(history.map(step => step.name), history.map(step => step.elapsed));
     const saved = db.transaction(() => {
       if (alreadyDone()) return false;
-      db.prepare(
+      const result = db.prepare(
         'INSERT INTO games (player_key, user_id, won, guess_count, difficulty, target_name, timestamp, mode, daily_date, guess_log) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       ).run(player_key, userId || null, Number(won), guessCount, 'hard', target.name, now.toISOString(), 'daily', dailyDate, guessLog);
-      return true;
+      return result.lastInsertRowid;
     })();
     dailySessions.delete(sessionKey);
     invalidateLeaderboardCache('daily');
     if (!saved) return jsonResponse(res, { error: '今日已挑战' }, 409, extraHeaders);
     return jsonResponse(res, {
       date: dailyDate,
+      rewards: settlementRewards(db, userId, saved),
       progress: dailyProgress(db, userId, player_key, dailyDate),
       grid: dailyGrid(history),
       won,

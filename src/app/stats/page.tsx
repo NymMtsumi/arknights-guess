@@ -3,6 +3,7 @@
 import { useRefresh } from '@/hooks/useRefresh';
 import { Fragment, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Header } from '@/components/Header';
 import { Footer } from '@/components/Footer';
 import { ScrollSlider } from '@/components/ScrollSlider';
@@ -124,6 +125,7 @@ export default function StatsPage() {
               <h1>{t('stats.title')}</h1>
             </div>
             <div className="bar-actions">
+              <Link href="/achievements" prefetch={false} className="btn-o">{t('menu.achievements')}</Link>
               <button className="btn-o" onClick={refresh}>
                 🔄 {t('common.refresh')}
               </button>

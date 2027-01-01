@@ -1,6 +1,7 @@
 'use client';
 
 import { getToken, getPlayerKey, apiCall } from '../auth';
+import { beginSettlement, type Rewards } from '../achievements/client';
 import {
   legacyRound, matchPayload, readCustom, MAX_HISTORY, type GuessLogEntry, type RawHistoryRecord,
   type HistoryRecord,
@@ -18,7 +19,7 @@ export async function saveRecordToServer(record: HistoryRecord, guessLog?: Guess
     timestamp: new Date(record.timestamp).toISOString(),
     guesses: guessLog ?? [],
   };
-  return apiCall<{ saved?: boolean }>('/api/save-game', {
+  return apiCall<{ saved?: boolean; rewards?: Rewards }>('/api/save-game', {
     method: 'POST',
     body: JSON.stringify(body),
   });
@@ -59,8 +60,9 @@ export function saveTurtleStats(
   won: boolean, questionCount: number, guessCount: number, difficulty: string, targetName: string,
 ): void {
   if (typeof window === 'undefined') return;
+  const announce = beginSettlement({ mode: 'turtle', won, questionCount, guessCount, difficulty, timestamp: Date.now() });
   if (!getToken()) return;
-  apiCall('/api/save-game', {
+  apiCall<{ rewards?: Rewards }>('/api/save-game', {
     method: 'POST',
     body: JSON.stringify({
       player_key: getPlayerKey(),
@@ -72,7 +74,7 @@ export function saveTurtleStats(
       mode: 'turtle',
       timestamp: new Date().toISOString(),
     }),
-  }).catch((err) => { console.warn('[Stats] Failed to save turtle game to server:', err); });
+  }).then(announce).catch((err) => { console.warn('[Stats] Failed to save turtle game to server:', err); });
 }
 
 /**
@@ -108,8 +110,9 @@ export function saveBotStats(
   won: boolean, guessCount: number, difficulty: string, targetName: string, guessLog?: GuessLogEntry[],
 ): void {
   if (typeof window === 'undefined') return;
+  const announce = beginSettlement({ mode: 'bot', won, guessCount, difficulty, timestamp: Date.now() });
   if (!getToken()) return;
-  apiCall('/api/save-game', {
+  apiCall<{ rewards?: Rewards }>('/api/save-game', {
     method: 'POST',
     body: JSON.stringify({
       player_key: getPlayerKey(),
@@ -121,7 +124,7 @@ export function saveBotStats(
       timestamp: new Date().toISOString(),
       guesses: Array.isArray(guessLog) ? guessLog : [],
     }),
-  }).catch((err) => { console.warn('[Stats] Failed to save bot game to server:', err); });
+  }).then(announce).catch((err) => { console.warn('[Stats] Failed to save bot game to server:', err); });
 }
 
 /** 从服务器获取游戏历史 */

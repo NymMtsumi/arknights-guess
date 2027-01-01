@@ -35,6 +35,7 @@
     "smoke:bot-engine": "node tests/bot-engine-test.mjs",
     "smoke:bot-lb": "node tests/bot-leaderboard-test.mjs",
     "smoke:routes": "node tests/routes-smoke.mjs",
+    "smoke:achievements": "node tests/achievements-smoke.mjs",
     "smoke:performance": "node tests/render-budget.mjs",
     "smoke:all": "bash scripts/smoke-all.sh",
     "data:sync": "python scripts/data/auto-update.py --apply",
@@ -46,7 +47,7 @@
     "check:attrs": "node scripts/checks/check-attr-contract.mjs",
     "check:bot": "node scripts/checks/check-bot-isolation.mjs",
     "check:bot-selftest": "node scripts/checks/check-bot-isolation-selftest.mjs",
-    "test:ops": "node --test tests/backup-db-test.cjs tests/operations-test.mjs tests/health-test.mjs",
+    "test:ops": "node --test tests/backup-db-test.cjs tests/operations-test.mjs tests/health-test.mjs tests/achievements-test.mjs",
     "check:server": "node scripts/checks/check-server.mjs",
     "health": "node scripts/ops/public-health.mjs",
     "db:plan": "node scripts/ops/query-plan.mjs"

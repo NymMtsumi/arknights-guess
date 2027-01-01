@@ -83,6 +83,9 @@ export default function HomePage() {
           <Link href="/stats" prefetch={false} className="bchip">
             <span className="enu">📊</span> {t('menu.stats')}
           </Link>
+          <Link href="/achievements" prefetch={false} className="bchip">
+            <span className="enu" aria-hidden="true">🏅</span> {t('menu.achievements')}
+          </Link>
           <button
             className="bchip"
             onClick={() => setDialog('rules')}

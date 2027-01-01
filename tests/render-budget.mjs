@@ -54,6 +54,9 @@ async function checkPage(path, theme, reduce, fallback = false) {
         const art = [...document.querySelectorAll('.menu-grid .artimg')];
         return art.length === 4 && art.every(img => img.complete && img.naturalWidth > 0);
       });
+    } else if (path === '/achievements') {
+      await page.getByTestId('player-card').waitFor();
+      assert.equal(await page.locator('[data-id]').count(), 36);
     } else if (path === '/daily') {
       await page.locator('.game-search-input').fill('zhenli');
       await page.locator('.search-dropdown .opt', { hasText: '真理' }).first().waitFor();
@@ -89,7 +92,7 @@ async function checkPage(path, theme, reduce, fallback = false) {
       assert.equal(status.icons.filter(p => p.endsWith('-320.webp')).length, 2);
       assert.ok(status.bytes > 0 && status.bytes < 240 * 1024, '主入口插画总量超过 240 KiB 或未采集');
     }
-    const maxKiB = { '/': 768, '/daily': 1040, '/enemy': 1760, '/bot': 1040 }[path];
+    const maxKiB = { '/': 768, '/daily': 1040, '/enemy': 1760, '/bot': 1040, '/achievements': 800 }[path];
     assert.ok(status.js > 0 && status.js < maxKiB * 1024, path + ' 脚本解压后字节数 ' + status.js);
     assert.deepEqual(errors, []);
     console.log('PASS', engine.name(), path, theme, reduce ? 'reduce' : 'normal',
@@ -108,6 +111,7 @@ try {
   await checkPage('/', 'blast', true, true);
   await checkPage('/daily', 'blast', false);
   await checkPage('/daily', 'blast', true);
+  await checkPage('/achievements', 'blast', false);
   await checkPage('/enemy', 'light', false);
   await checkPage('/bot', 'blast', true);
 } finally {

@@ -3,8 +3,23 @@ import { ROUND_TIME } from '../../shared/game-rules.js';
 import { randomBytes, createHash } from 'node:crypto';
 import { sanitizeString, parseCookies, parseBody, jsonResponse, deriveGuestName, parseLocale, generateKey, normalizeTimestamp, getSmtpSender } from '../utils.js';
 import { backfillGamesUserId } from '../db.js';
+import { getArchive, setShowcase } from '../services/achievements.js';
 
 export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, transporter, SITE_URL, onlinePlayers, checkRateLimit, getClientIP, invalidateLeaderboardCache }) {
+
+  // 个人统计和车票只计单人、多人、每日。海龟汤与人机仍各用独立榜单。
+  function playerStats(userId) {
+    const { single, multi, daily, wins, totalGuesses, bestScore } = db.prepare(`
+      SELECT COUNT(*) FILTER (WHERE mode = 'single') AS single,
+             COUNT(*) FILTER (WHERE mode = 'multi') AS multi,
+             COUNT(*) FILTER (WHERE mode = 'daily') AS daily,
+             COALESCE(SUM(won), 0) AS wins, COALESCE(SUM(guess_count), 0) AS totalGuesses,
+             COALESCE(MIN(guess_count) FILTER (WHERE won = 1), 0) AS bestScore
+        FROM games WHERE user_id = ? AND mode IN ('single', 'multi', 'daily')
+    `).get(userId);
+    const totalGames = single + multi + daily;
+    return { totalGames, wins, losses: totalGames - wins, totalGuesses, bestScore, byMode: { single, multi, daily } };
+  }
 
   // ===== GET /api/me =====
   async function handleMe(req, res) {
@@ -18,37 +33,6 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
       return jsonResponse(res, { error: '用户不存在' }, 404);
     }
 
-    // 按 user_id 查询（一级归属），player_key 仅作兜底；排除自定义房、海龟汤与人机（不计入聚合数据）
-    const stats = db.prepare(`
-      SELECT
-        COUNT(*) as totalGames,
-        SUM(won) as wins,
-        COUNT(*) - SUM(won) as losses,
-        SUM(guess_count) as totalGuesses,
-        MIN(CASE WHEN won = 1 THEN guess_count ELSE NULL END) as bestScore
-      FROM games WHERE user_id = ? AND mode NOT IN ('custom', 'turtle', 'bot')
-    `).get(auth.userId);
-
-    // 口径明细：把上面那批行按 mode 拆开。
-    // 聚合口径是 `mode NOT IN ('custom','turtle','bot')`（经典 + 多人 + 每日），而排行榜的经典/多人 tab
-    // 各自只取其中一个（/api/leaderboard 是 `WHERE g.mode = ?`），两边数字本来就不一样 ——
-    // 玩家在统计页看到的总场次和排行榜上的「场次」是两个口径，这就是 BUG 1 的由来。
-    // 拆出来才能逐项对上。⚠️ 注意 daily 一栏只能对上「库内的每日场次」，
-    // 对不上排行榜的「每日」tab —— 那个 tab 走 /api/daily/leaderboard，
-    // 口径是「当日 + 仅胜局 + 按猜测次数排名」，与本处的「全时段每日场次」不是一个量。
-    // 另外两条 SQL 的谓词必须逐字一致，否则会出现「明细之和 ≠ 总数」。
-    // ⚠️ 海龟汤（turtle）在上面的聚合里被排除，这里也必须排除，且 byMode **不设** turtle 键 ——
-    //    它的成绩只进 /api/leaderboard?mode=turtle 那张专属榜，不进个人战绩。
-    //    人机（bot）同理：byMode 也**不设** bot 键，成绩只进 /api/leaderboard?mode=bot。
-    //    🔴 上面那条 SQL 与本条的 `NOT IN` 列表必须逐字一致 —— 少一个都会让
-    //       「明细之和 ≠ 总数」，而那种偏差在界面上表现为一个查不出来的数字对不上。
-    const byMode = { single: 0, multi: 0, daily: 0 };
-    for (const row of db.prepare(
-      "SELECT mode, COUNT(*) as n FROM games WHERE user_id = ? AND mode NOT IN ('custom', 'turtle', 'bot') GROUP BY mode"
-    ).all(auth.userId)) {
-      if (row.mode in byMode) byMode[row.mode] = row.n;
-    }
-
     return jsonResponse(res, {
       username: user.username,
       displayId: user.display_id || null,
@@ -58,14 +42,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
       email_verified: !!user.email_verified_at,
       role: user.role || 'user',
       created_at: user.created_at,
-      stats: {
-        totalGames: stats?.totalGames || 0,
-        wins: stats?.wins || 0,
-        losses: stats?.losses || 0,
-        totalGuesses: stats?.totalGuesses || 0,
-        bestScore: stats?.bestScore || 0,
-        byMode,
-      },
+      stats: playerStats(auth.userId),
     });
   }
 
@@ -235,6 +212,23 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
     }
 
     return jsonResponse(res, { success: true, player_key: currentUser?.player_key || '' });
+  }
+
+  // ===== GET / PATCH /api/achievements =====
+  async function handleAchievements(req, res) {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    if (!checkRateLimit('archive:' + auth.userId, 90, 60_000)) {
+      return jsonResponse(res, { error: '操作过于频繁，请稍后再试' }, 429);
+    }
+    const profile = req.method === 'GET'
+      ? getArchive(db, auth.userId)
+      : setShowcase(db, auth.userId, await parseBody(req));
+    if (!profile) return jsonResponse(res, { error: '请选用已获得的称号和最多三枚不同的勋章' }, 400);
+    const user = db.prepare('SELECT created_at FROM users WHERE id = ?').get(auth.userId);
+    const { byMode, wins } = playerStats(auth.userId);
+    const ticket = { byMode, wins, registered: user?.created_at?.slice(0, 10) ?? null };
+    return jsonResponse(res, { ...profile, ticket });
   }
 
   // ===== PATCH /api/me — 修改个人信息 =====
@@ -499,6 +493,7 @@ export function registerUserRoutes({ db, requireAuth, checkNicknameProfanity, tr
 
   return {
     handleMe,
+    handleAchievements,
     handleSync,
     handleLinkPlayerKey,
     handleUpdateProfile,

@@ -232,8 +232,14 @@ try {
   await guest.getByTestId('album-tab').click();
   console.log('✔ 排名断网不影响名片，插画下载失败可重试，零局车票可保存');
   await guest.getByText('解锁第一枚勋章', { exact: false }).click();
+  // 难度卡出现时页头可能还在请求游客名。核对响应后再整页跳转，避免中途取消请求。
+  const identity = guest.waitForResponse(r => r.url() === api + '/api/guest-identity' && r.request().method() === 'GET');
   await guest.getByTestId('badge-detail').getByRole('link', { name: /前往经典/ }).click();
   await guest.getByTestId('solo-diff-card').first().waitFor();
+  const response = await identity;
+  assert.equal(response.status(), 200);
+  assert.equal(response.headers()['access-control-allow-origin'], FRONTEND_ORIGIN);
+  assert.ok((await response.json()).displayName);
   await guest.goto(FRONTEND_ORIGIN + '/daily');
   loadCharacters();
   const answer = pickDailyTarget('hard').name;

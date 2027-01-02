@@ -71,27 +71,33 @@ async function main() {
     const { io } = await import('socket.io-client');
 
     const PK = 'p_reconn' + 'x'.repeat(12);
-    const connect = (label, pk) => new Promise((resolve, reject) => {
-      const s = io(`http://localhost:${BACKEND_PORT}`, {
-        transports: ['websocket'], forceNew: true, auth: { pk },
+    const connect = async (label, pk) => {
+      const socket = io(`http://localhost:${BACKEND_PORT}`, {
+        transports: ['websocket'], forceNew: true, autoConnect: false, auth: { pk },
       });
-      s.on('connect', () => resolve(s));
-      s.on('connect_error', reject);
-      setTimeout(() => reject(new Error(`${label} 连接超时`)), WAIT_TIMEOUT);
-    });
-    const tap = (s, events) => {
-      const buf = {};
-      for (const e of events) { buf[e] = []; s.on(e, (d) => buf[e].push(d)); }
-      return buf;
+      raw.push(socket);
+      // 服务端可能在连接成功的同一批数据里发出自动恢复事件，必须先监听再连接。
+      const buf = { room_created: [], round_start: [], guess_result: [], existing_room: [], reconnect_state: [] };
+      for (const [event, list] of Object.entries(buf)) socket.on(event, data => list.push(data));
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`${label} 连接超时`)), WAIT_TIMEOUT);
+        socket.once('connect', () => { clearTimeout(timer); resolve(); });
+        socket.once('connect_error', error => { clearTimeout(timer); reject(error); });
+        socket.connect();
+      });
+      return { socket, buf };
     };
+
+    // 先收齐自动恢复的两条消息，后续 waitNew 只能读到主动重连的回执。
+    const restoredRoom = (buf, label) => waitFor(
+      () => buf.reconnect_state.length && buf.existing_room[0],
+      { desc: `${label} 自动恢复 existing_room + reconnect_state` },
+    );
 
     // ══════════════ 建局 ══════════════
     console.log('\n[r1] 基线：正常猜测回环');
-    const A = await connect('A', 'p_reconnA' + 'x'.repeat(11));
-    const B = await connect('B', PK);
-    raw.push(A, B);
-    const aBuf = tap(A, ['room_created', 'round_start', 'guess_result', 'round_end', 'error_msg']);
-    const bBuf = tap(B, ['round_start', 'guess_result', 'round_end', 'error_msg']);
+    const { socket: A, buf: aBuf } = await connect('A', 'p_reconnA' + 'x'.repeat(11));
+    const { socket: B, buf: bBuf } = await connect('B', PK);
 
     // 自定义房 + 15 次上限：一轮里猜不错就不会提前结束回合
     A.emit('create_room', {
@@ -117,11 +123,8 @@ async function main() {
 
     // ══════════════ 重连 ══════════════
     console.log('\n[r2-r4] 同 pk 第二次连接 → 重连');
-    const B2 = await connect('B2', PK);
-    raw.push(B2);
-    const b2Buf = tap(B2, ['existing_room', 'reconnect_state', 'round_start', 'guess_result', 'round_end', 'error_msg']);
-
-    const existing = await waitNew(b2Buf, 'existing_room');
+    const { socket: B2, buf: b2Buf } = await connect('B2', PK);
+    const existing = await restoredRoom(b2Buf, 'B2');
     check('r2.自动恢复路径给出 existing_room 且标记已开局',
       existing.code === code && existing.started === true,
       `code=${existing.code} started=${existing.started}`);
@@ -156,10 +159,9 @@ async function main() {
 
     // ══════════════ 幂等 ══════════════
     console.log('\n[r6] 第二次 reconnect_room 幂等');
-    const B3 = await connect('B3', PK);
-    raw.push(B3);
-    const b3Buf = tap(B3, ['existing_room', 'reconnect_state', 'error_msg']);
-    await waitNew(b3Buf, 'existing_room');
+    const { socket: B3, buf: b3Buf } = await connect('B3', PK);
+    const second = await restoredRoom(b3Buf, 'B3');
+    check('第二次自动恢复仍指向原对局', second.code === code && second.started === true);
     B3.emit('reconnect_room', { code });
     let re2 = null;
     try { re2 = await waitNew(b3Buf, 'reconnect_state', 8000); } catch { /* 同上 */ }

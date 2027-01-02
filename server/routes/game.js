@@ -1,6 +1,7 @@
 import { sanitizeString, parseCookies, parseBody, jsonResponse, generateKey, normalizeTimestamp } from '../utils.js';
 import { findCharByName } from '../game-engine.js';
 import { sanitizeGuessLog } from '../services/guess-log.js';
+import { settlementRewards } from '../services/achievements.js';
 import { registerDailyRoutes } from './daily.js';
 import { registerLeaderboard } from './leaderboard.js';
 import { ALL_ATTR_KEYS, ROUND_TIME_PRESETS, ROUND_TIME } from '../../shared/game-rules.js';
@@ -235,7 +236,9 @@ export function registerGameRoutes({ db, verifyToken, checkRateLimit, getClientI
 
     // 清除排行榜缓存（新游戏可能影响排名）
     rankings.invalidateLeaderboardCache(mode);
-    return jsonResponse(res, { saved: true, id: result.lastInsertRowid, player_key: newPlayerKey || undefined }, 200, extraHeaders);
+    const rewards = mode !== 'custom' && body.source !== 'guest-history'
+      ? settlementRewards(db, userId, result.lastInsertRowid) : undefined;
+    return jsonResponse(res, { saved: true, id: result.lastInsertRowid, rewards, player_key: newPlayerKey || undefined }, 200, extraHeaders);
   }
 
   return { handleSaveGame, ...daily, ...rankings };

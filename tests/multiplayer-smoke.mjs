@@ -10,17 +10,15 @@
 //   m6. 快速匹配：A/B 同时进队列 → 配对成功 → 双方 playing
 //   m7. 局中离开 → 回经典模式不被共享 store 卡住（useGameStore 是模块级单例）
 //
-// 说明：目标干员由服务端随机下发、绝不下发客户端（服务端权威、防作弊），
-//   故「猜对判胜」无法确定性触发（概率 1/425）；回合结算改用确定性路径覆盖
-//   —— 弃权、以及「一方弃权 + 另一方耗尽」。需求⑥之后，**单方弃权本身不再结算**，
-//   所以 m3 必须再补一步「A 耗尽」才能走到 round_end（这恰好把需求⑥钉住了）。
+// 服务端随机选答案。标准房和自定义房选简单难度，只猜该难度题库外的有效干员，
+// 避免中途猜中后脚本跨入下一回合，或自定义房在读棋盘前就进入结算页。
 //   match_end（胜场判负/断线超时）走 30s 宽限窗口，smoke 不等待，由 party-smoke 覆盖断线/重连链路。
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   ROOT, FRONTEND_ORIGIN, WAIT_TIMEOUT,
-  check, finish, waitFor, sleep, makeDbPath,
+  check, finish, waitFor, makeDbPath,
   startStaticServer, startBackend, killBackend, waitForBackend, cleanupDb,
   requireBuild, requirePlaywright, newZhContext,
 } from './helpers.mjs';
@@ -44,12 +42,13 @@ async function main() {
   if (!chromium) return 1;
 
   const characters = JSON.parse(await readFile(join(ROOT, 'src', 'data', 'characters.json'), 'utf8'));
-  const knownName = characters[0]?.name;
-  if (!knownName) {
-    console.error('❌ characters.json 为空，无法取测试干员名');
+  // server/characters.js 的简单题库只含热门干员和六星干员。
+  const misses = characters.filter(c => c.popularity !== 'hot' && c.rarity < 6).slice(0, 8);
+  if (new Set(misses.map(c => c.name)).size !== 8) {
+    console.error('❌ 需要 8 名不同的简单题库外干员');
     return 1;
   }
-  console.log(`   测试干员名 = ${knownName}`);
+  const knownName = misses[0].name;
 
   const backend = startBackend({ dbPath: DB_PATH });
   let staticServer = null;
@@ -68,6 +67,7 @@ async function main() {
     const B = await ctxB.newPage();
 
     await A.goto(`${FRONTEND_ORIGIN}/multiplayer`, { waitUntil: 'load' });
+    await A.getByLabel(/^难度/).selectOption('easy', { timeout: WAIT_TIMEOUT });
     await A.getByText('创建 / 加入房间').click({ timeout: WAIT_TIMEOUT });
     await A.getByText('创建房间', { exact: true }).click({ timeout: WAIT_TIMEOUT });
     await A.getByText('等待对手加入').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
@@ -115,15 +115,19 @@ async function main() {
 
     // A 把 8 次用完（m2 已用掉 1 次，再补 7 次）→ 服务端此时看到「其余玩家已出局」→ 平局。
     // 这就是「A 耗尽」这条出口：没有它，需求⑥之后「一方放弃 + 另一方耗尽」将永不结算。
-    for (const c of characters.slice(1, 8)) {
-      await A.locator('input.game-search-input').click({ timeout: WAIT_TIMEOUT });
-      await A.locator('input.game-search-input').fill(c.name);
-      await sleep(250); // 等 150ms 防抖出下拉
-      await A.keyboard.press('Enter');
-      await sleep(120);
+    const input = A.locator('input.game-search-input');
+    for (let i = 1; i < misses.length; i++) {
+      await input.fill(misses[i].name, { timeout: WAIT_TIMEOUT });
+      await input.press('Enter', { timeout: WAIT_TIMEOUT });
+      // 最后一猜直接切换到结算页。其余每猜都要等对手收到更新再继续。
+      if (i + 1 < misses.length) {
+        await B.getByText(`（${i + 1}次）`).waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      }
     }
-    await A.getByText('答案：').first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
-    await B.getByText('答案：').first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    for (const page of [A, B]) {
+      await page.getByText('本局平局', { exact: true }).waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+      await page.getByText('答案：').first().waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
+    }
     check('m3c.A 耗尽次数（B 已放弃）→ 回合判平局并揭晓答案', true);
 
     await ctxA.close();
@@ -138,6 +142,7 @@ async function main() {
 
     await C.goto(`${FRONTEND_ORIGIN}/multiplayer`, { waitUntil: 'load' });
     await C.getByText('自定义房间').click({ timeout: WAIT_TIMEOUT }); // menu → custom（默认已选 3 属性）
+    await C.getByLabel(/^难度/).selectOption('easy', { timeout: WAIT_TIMEOUT });
     await C.getByText('创建房间', { exact: true }).click({ timeout: WAIT_TIMEOUT });
     await C.getByText('等待对手加入').waitFor({ state: 'visible', timeout: WAIT_TIMEOUT });
     const code2 = await readCode(C);

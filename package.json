@@ -7,6 +7,10 @@
   ],
   "type": "module",
   "scripts": {
+    "prepare:client": "node scripts/prepare-client.mjs",
+    "prebuild": "npm run prepare:client",
+    "predev": "npm run prepare:client",
+    "precheck": "npm run prepare:client",
     "build": "next build",
     "dev": "next dev",
     "start": "node scripts/serve-local.mjs",
@@ -31,6 +35,8 @@
     "smoke:bot-engine": "node tests/bot-engine-test.mjs",
     "smoke:bot-lb": "node tests/bot-leaderboard-test.mjs",
     "smoke:routes": "node tests/routes-smoke.mjs",
+    "smoke:achievements": "node tests/achievements-smoke.mjs",
+    "smoke:performance": "node tests/render-budget.mjs",
     "smoke:all": "bash scripts/smoke-all.sh",
     "data:sync": "python scripts/data/auto-update.py --apply",
     "data:sync:dry": "python scripts/data/auto-update.py --dry-run",
@@ -41,7 +47,7 @@
     "check:attrs": "node scripts/checks/check-attr-contract.mjs",
     "check:bot": "node scripts/checks/check-bot-isolation.mjs",
     "check:bot-selftest": "node scripts/checks/check-bot-isolation-selftest.mjs",
-    "test:ops": "node --test tests/backup-db-test.cjs tests/operations-test.mjs tests/health-test.mjs",
+    "test:ops": "node --test tests/backup-db-test.cjs tests/operations-test.mjs tests/health-test.mjs tests/achievements-test.mjs",
     "check:server": "node scripts/checks/check-server.mjs",
     "health": "node scripts/ops/public-health.mjs",
     "db:plan": "node scripts/ops/query-plan.mjs"
@@ -53,6 +59,7 @@
     "pinyin-pro": "^3.28.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "sharp": "0.34.5",
     "socket.io-client": "^4.8.3",
     "zustand": "^5.0.14"
   },

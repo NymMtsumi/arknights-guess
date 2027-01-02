@@ -1,4 +1,4 @@
-import { pinyin } from 'pinyin-pro';
+import valueIndex from '@/data/generated/values-py.json';
 import type { GuessStatus } from '../types/character';
 import type { QuestionField } from './turtle-engine';
 
@@ -55,26 +55,8 @@ export function formatOption(field: QuestionField, value: string | number): stri
   return String(value);
 }
 
-/**
- * 取值的中文拼音检索串 —— 只给大字集（种族 / 阵营 / 子职业）的筛选框用。
- *
- * 拼成「原名 + 全拼 + 首字母」一整串，匹配就退化成一次 `includes`：
- *   近卫 → "近卫jinweijw"，于是 `近卫` / `jinwei` / `jw` 三种输入都能命中。
- *
- * ⚠️ 和 `GameSearch` 里的拼音索引**不是**同一份，不能共用：那边的键是 `Character`
- *    并且按分数排序（精确 > 前缀 > 包含），这里的键是一个取值字符串、只做布尔过滤。
- *    相同的只有 `pinyin-pro` 这一个依赖。
- *
- * 模块级 Map 缓存：取值域最多 72 项、进程内不变，不值得每敲一个字重算一遍。
- */
-const searchIndexCache = new Map<string, string>();
-
+// 候选值按原名、全拼和首字母过滤。随题库生成独立索引，不改变干员搜索的排序。
+const values: Record<string, string> = valueIndex;
 export function valueSearchIndex(value: string): string {
-  let idx = searchIndexCache.get(value);
-  if (idx === undefined) {
-    const parts = pinyin(value, { toneType: 'none', type: 'array' });
-    idx = (value + parts.join('') + parts.map(s => s[0]).join('')).toLowerCase();
-    searchIndexCache.set(value, idx);
-  }
-  return idx;
+  return values[value] ?? value.toLowerCase();
 }

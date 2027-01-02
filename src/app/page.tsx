@@ -77,11 +77,14 @@ export default function HomePage() {
 
         {/* 底部快捷链接 — 稿子 index-v12.html:949-958 的玻璃胶囊行 */}
         <div className="bottom-bar">
-          <Link href="/leaderboard" className="bchip">
+          <Link href="/leaderboard" prefetch={false} className="bchip">
             <span className="enu">🏆</span> {t('menu.leaderboard')}
           </Link>
-          <Link href="/stats" className="bchip">
+          <Link href="/stats" prefetch={false} className="bchip">
             <span className="enu">📊</span> {t('menu.stats')}
+          </Link>
+          <Link href="/achievements" prefetch={false} className="bchip">
+            <span className="enu" aria-hidden="true">🏅</span> {t('menu.achievements')}
           </Link>
           <button
             className="bchip"

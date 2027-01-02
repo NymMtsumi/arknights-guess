@@ -1,4 +1,5 @@
 import { ModeArt } from '@/components/ModeArt';
+import { RewardNotice } from '@/components/achievements/RewardNotice';
 import { useI18n } from '@/lib/i18n';
 import { drawArtIndex } from '@/lib/round-art';
 
@@ -45,6 +46,7 @@ export function MatchResult({ won, message, ready, onRematch, onCancel, onExit }
     <div className="card text-center w-full max-w-[400px] mt-4">
       <ModeArt src={won ? '/icons/happy.png' : '/icons/error.png'} />
       <h2 className="scr-ttl whitespace-pre-line">{message}</h2>
+      <RewardNotice mode="multi" />
       <div className="bar-actions justify-center">
         <button onClick={onRematch} disabled={ready} className="btn-p">
           {ready ? '⏳ ' + t('multi.waitingOpp') : '🔄 ' + t('multi.playAgain')}

@@ -1,5 +1,5 @@
 import type { Character, Difficulty, GuessComparisons } from '@/types/character';
-import { compareGuess } from './game-engine';
+import { compareCell, compareGuess } from './game-engine';
 
 /**
  * 人机对手的大脑 —— 纯逻辑，不依赖服务端、不依赖 React。
@@ -444,33 +444,52 @@ export function createBrain(tier: BotTier, roster: Character[]): BotBrain {
 }
 
 /**
- * 每档一张的**两两签名缓存**。
- *
- * ## 为什么必须有它（不是提前优化）
- *
- * `botPick` 每一步要对候选集里**每个**候选算一次「它能把池子切成什么样」，那是 |池|²
- * 次 `compareGuess`。而低档的词条只有三种状态、最多切出 12 堆，池子收窄得极慢
- * （第一猜之后仍有两百来人）—— 于是低档一局要跑四万次比较，`tests/bot-engine-test.mjs`
- * 穷举 432 个答案 × 6 个种子时会从 1 秒涨到 90 秒。CI 的 review gate 里跑不动。
- *
- * 而 `signature(compareGuess(c, g), attrs)` **只取决于 (c, g) 这一对**，与当前池子、
- * 与哪一局、与真答案都无关 —— 所以算过一次就该记住。缓存后每步只剩查表，
- * `SEEDS=20` 那档也更跑得动。
- *
- * ⚠️ **不能说它「换了个算法」**：缓存里存的就是 `signature(compareGuess(...))` 的
- *    原样字符串，`splitCost` 拿它当分桶键 —— 与不缓存时逐字相同。`tests/bot-engine-test.mjs`
- *    的 `g` 段拿真 `compareGuess` 抽样对照，证明这张表没有说谎。
- *
- * ⚠️ 键里带着 `roster` 引用：同一档换了干员表就得重建，否则表停留在旧对象上
- *    （干员 id 一样但内容不同的话，会静默复用过期签名）。
+ * 一列只涉及有限的不同值。先比较每对取值，再用下标把结果填回人选矩阵。
+ * 子职业判定还依赖职业。词缀保留完整数组，避免拼接时混淆不同组合。
+ * 每列固定一位三进制，9 列最多 3^9 = 19683 种反馈，单个编码装进 16 位。
  */
+function* buildPairs(roster: readonly Character[], tier: BotTier, pairs: Uint16Array): Generator<void> {
+  const n = roster.length;
+  for (const key of TIER_ATTRS[tier]) {
+    const distinct = new Map<string | number, number>();
+    const examples: Character[] = [];
+    const ids = roster.map(c => {
+      const value = key === 'subclass' ? JSON.stringify([c.class, c.subclass])
+        : key === 'tags' ? JSON.stringify(c.tags) : c[key];
+      let id = distinct.get(value);
+      if (id === undefined) {
+        id = examples.length;
+        examples.push(c);
+        distinct.set(value, id);
+      }
+      return id;
+    });
+    const size = examples.length;
+    const codes = new Uint8Array(size * size);
+    for (let g = 0; g < size; g++) {
+      for (let c = 0; c < size; c++) {
+        const state = compareCell(key, examples[c], examples[g]);
+        codes[g * size + c] = state === 'correct' ? 2 : state === 'close' ? 1 : 0;
+      }
+      if ((g + 1) % 24 === 0) yield;
+    }
+    for (let g = 0; g < n; g++) {
+      const offset = ids[g] * size;
+      for (let c = 0; c < n; c++) {
+        const i = g * n + c;
+        pairs[i] = pairs[i] * 3 + codes[offset + ids[c]];
+      }
+    }
+    yield;
+  }
+}
+
 interface TierCache {
   roster: readonly Character[];
-  /** 干员 id → 它在 roster 里的下标（池子是 roster 的子集，靠它换算成扁平下标） */
   idx: Map<string, number>;
-  /** 两两签名：`pairs[ci * n + gi]`；没算过的是 undefined（不预先铺满，省内存） */
-  pairs: (string | undefined)[];
-  /** 全量候选集下的开局排序，惰性算一次（见 openingOrder） */
+  pairs: Uint16Array;
+  pending: Generator<void> | null;
+  counts: Uint32Array;
   order: readonly Character[] | null;
 }
 
@@ -479,65 +498,50 @@ const TIER_CACHES = new Map<BotTier, TierCache>();
 function tierCache(tier: BotTier, roster: readonly Character[]): TierCache {
   const hit = TIER_CACHES.get(tier);
   if (hit && hit.roster === roster) return hit;
-  const idx = new Map<string, number>();
-  roster.forEach((c, i) => idx.set(c.id, i));
-  const fresh: TierCache = { roster, idx, pairs: [], order: null };
+  const idx = new Map(roster.map((c, i) => [c.id, i]));
+  const bucketCount = 3 ** TIER_ATTRS[tier].length;
+  if (bucketCount > 65536) throw new Error('Too many attributes for Uint16');
+  const pairs = new Uint16Array(roster.length ** 2);
+  const fresh: TierCache = {
+    roster, idx, pairs, pending: buildPairs(roster, tier, pairs), counts: new Uint32Array(bucketCount), order: null,
+  };
   TIER_CACHES.set(tier, fresh);
   return fresh;
 }
 
-/**
- * 一个猜测对当前候选集的**切分代价** —— 按签名把候选分桶后，各桶大小的平方和。
- *
- * 语义：若这就是答案会给出的那一行，则人机收窄后平均还要面对 `Σ nᵢ² / Σ nᵢ` 个候选
- * （就是俗称的「期望剩余候选数」，越小越好）。平方和不必除以总数 —— 同一次比较里
- * 总数是常量，排序不受影响。
- *
- * ⚠️ `compareGuess(c, g)` 的参数顺序与 `botLearn` 里那句**必须一致**（候选当答案、猜测
- *    当猜测）。`compareFaction` 是**不对称**的，顺序反了会得到另一个分桶 —— 表现是
- *    人机「变笨」但不会报错，只有定标测试会红。
- */
-function splitCost(cache: TierCache, tier: BotTier, pool: readonly Character[], g: Character): number {
-  const n = cache.roster.length;
+/** 一桶从 k 增至 k+1 时平方和增加 2k+1。保持原排序和并列顺序。 */
+function splitCost(cache: TierCache, indices: readonly number[], g: Character): number {
   const gi = cache.idx.get(g.id);
-  // 不在表里的干员（池子不是 roster 子集）—— 理论不发生；返回 Infinity 让它永远排最后，
-  // 而不是抛异常把整局打断。
   if (gi === undefined) return Infinity;
-
-  const hist = new Map<string, number>();
-  for (const c of pool) {
-    const ci = cache.idx.get(c.id);
-    if (ci === undefined) continue;
-    const slot = ci * n + gi;
-    let s = cache.pairs[slot];
-    if (s === undefined) {
-      s = signature(compareGuess(c, g), TIER_ATTRS[tier]);
-      cache.pairs[slot] = s;
-    }
-    hist.set(s, (hist.get(s) ?? 0) + 1);
-  }
+  const row = gi * cache.roster.length;
+  const counts = cache.counts;
+  counts.fill(0);
   let cost = 0;
-  for (const k of hist.values()) cost += k * k;
+  for (const ci of indices) {
+    const prev = counts[cache.pairs[row + ci]]++;
+    cost += 2 * prev + 1;
+  }
   return cost;
 }
 
-/** 把池子里的候选按「切分代价」升序排好（榜首 = 切得最开的那个）。 */
-function rankBySplit(cache: TierCache, tier: BotTier, pool: readonly Character[]): Character[] {
+function advance(cache: TierCache): boolean {
+  if (cache.pending && !cache.pending.next().done) return false;
+  cache.pending = null;
+  return true;
+}
+
+function rankBySplit(cache: TierCache, pool: readonly Character[]): Character[] {
+  // 极快开局或纯逻辑调用时，续算尚未完成的部分。半成品绝不参与排名。
+  while (!advance(cache)) { /* 继续至矩阵就绪 */ }
+  const indices = pool.map(c => cache.idx.get(c.id)).filter(i => i !== undefined);
   return pool
-    .map(g => ({ g, cost: splitCost(cache, tier, pool, g) }))
+    .map(g => ({ g, cost: splitCost(cache, indices, g) }))
     .sort((a, b) => a.cost - b.cost)
     .map(r => r.g);
 }
 
-/**
- * 全量候选集下的**开局排序**（每档只算一次，之后 O(1)）。
- *
- * 第一猜的候选集恒为全量（432 人），而「猜 g 会把 432 人切成什么样」**只取决于 g**、
- * 与真答案无关 —— 所以这个排序每档算一次就够，每局重算等于每局白烧 432² ≈ 18.7 万次比较。
- * 而那正是 `BOT_FIRST_DELAY_MS` 想要它**快**的那一猜。
- */
-function openingOrder(cache: TierCache, tier: BotTier): readonly Character[] {
-  if (!cache.order) cache.order = rankBySplit(cache, tier, cache.roster);
+function openingOrder(cache: TierCache): readonly Character[] {
+  if (!cache.order) cache.order = rankBySplit(cache, cache.roster);
   return cache.order;
 }
 
@@ -571,27 +575,15 @@ function openingOrder(cache: TierCache, tier: BotTier): readonly Character[] {
  *    `candidates.length === 全量`：后者需要把 roster 传进来，而这个函数**只能吃 brain**
  *    （哨兵第 4 条钉死了形参个数，那正是「不许顺手把答案传进来」的那道门）。
  */
-/**
- * 预热某档的**开局排序**（`openingOrder`，每档一次 432x432 全量排序，实测约 0.25s）。
- *
- * 存在的唯一目的：把这笔一次性开销从**首局首猜的那一拍**挪到**菜单期**。
- * 不预热时，玩家看到的是「开局后 1.5s 卡一下」（低端机可到 1.2s，还伴随一次 GC）。
- *
- * ⚠️ 它**不产生任何语义副作用** —— 只是把惰性缓存 `cache.order` 提前填上，
- *    与「真实对局里第一次 botPick 触发它」逐字等价（同一张表、同一个函数）。
- *    也正因如此，它**不该**被做成 `botPick` 的一个参数或变体：
- *    那两扇门由 `scripts/checks/check-bot-isolation.mjs` 第 4、5 条钉死（botPick 只收 brain）。
- */
-export function warmUp(tier: BotTier, roster: Character[]): void {
-  // 🔴 2026-10-18：**只保留最后一次预热的档位**。
-  //    审查时实测：四档全部预热后常驻堆 90–105MB（单档 ≈45MB，主因是 432² 条两两签名），
-  //    低端手机切过四个档位就会被压到 GC 抖动甚至 OOM。这里在预热时清掉别的档位 ——
-  //    预热只发生在**菜单选档**或**开局前**，绝不会打断进行中的对局，所以是安全的。
-  //    对局内 `tierCache` 仍按需惰性重建（只是把一次性开销从"切档时"挪回"首猜那拍"）。
+/** 每次只执行一个小批次，交给页面调度。保留当前档位，切档释放旧缓存。 */
+export function warmUpStep(tier: BotTier, roster: Character[]): boolean {
   for (const key of [...TIER_CACHES.keys()]) {
     if (key !== tier) TIER_CACHES.delete(key);
   }
-  openingOrder(tierCache(tier, roster), tier);
+  const cache = tierCache(tier, roster);
+  if (!advance(cache)) return false;
+  openingOrder(cache);
+  return true;
 }
 
 export function botPick(brain: BotBrain, rng: () => number = Math.random): Character | null {
@@ -616,8 +608,8 @@ export function botPick(brain: BotBrain, rng: () => number = Math.random): Chara
   //    拿它当键会让两两签名缓存每步重建一次，等于白缓存。
   const cache = tierCache(brain.tier, brain.roster);
   const ranked = brain.guessed.length === 0
-    ? openingOrder(cache, brain.tier)
-    : rankBySplit(cache, brain.tier, usable);
+    ? openingOrder(cache)
+    : rankBySplit(cache, usable);
 
   // 噩梦：完全最优 —— 永远取增益最大的那个，不做「前 2 名随机」。
   // （用户原话「完全遵循最优策略」；随机化是给人类档位制造开局多样性的，这里不要。）

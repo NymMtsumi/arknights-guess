@@ -1,7 +1,7 @@
 /* ---------- 21.3 首页 hero ----------
    稿子 index-v12.html:246-355。globals 的 .home-hero 是 flex 居中 + 大 min-height +
    blast 主题下两个伪元素（菱形轨道 + 斜光条）；V12 改成稿子的「圆角卡 + 光斑 + 斜扫光」，
-   所以那两条伪元素要显式 content:none 关掉，否则会和新光斑叠在一起。 */
+   旧伪元素与动画一起关闭。仅隐藏内容时 WebKit 仍会运行原来的关键帧。 */
 html[data-ui="v12"] .ui-v12 .home-page .home-hero {
   min-height: 0;
   display: block;
@@ -15,7 +15,7 @@ html[data-ui="v12"] .ui-v12 .home-page .home-hero {
   transition: background-color .4s ease, border-color .4s ease;
 }
 html[data-ui="v12"] .ui-v12 .home-page .home-hero::before,
-html[data-ui="v12"] .ui-v12 .home-page .home-hero::after { content: none; }
+html[data-ui="v12"] .ui-v12 .home-page .home-hero::after { content: none; animation: none; }
 
 .home-hero .hero-inner {
   position: relative; z-index: 1;

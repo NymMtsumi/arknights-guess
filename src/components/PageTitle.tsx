@@ -14,6 +14,7 @@ const routes: Record<string, string> = {
   '/multiplayer': 'multi.title',
   '/leaderboard': 'leaderboard.title',
   '/stats': 'stats.title',
+  '/achievements': 'menu.achievements',
   '/profile': 'auth.profile',
   '/reset-password': 'reset.title',
   '/verify': 'app.verify',

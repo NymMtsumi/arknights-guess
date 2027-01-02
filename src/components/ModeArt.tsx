@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useState } from 'react';
+import { useMenuImage } from './use-menu-image';
 
 // 模式页顶部的装饰插画。样式：v12-components.css §21.2（稿子 modes:837-842）。
 //
@@ -9,11 +9,11 @@ import { useState } from 'react';
 // 这一点与 .menu-icon / .dialog-img 不同：那两个槽位是内容位，失败要退回 emoji；
 // 这里是氛围位，没有它版式照样成立。
 export function ModeArt({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
+  const { image, failed } = useMenuImage(src, 640);
 
   return (
     <div className={failed ? 'mode-art is-fb' : 'mode-art'}>
-      <Image width={320} height={180} src={src} alt="" aria-hidden="true" onError={() => setFailed(true)} />
+      <Image width={320} height={180} {...image} alt="" aria-hidden="true" />
     </div>
   );
 }

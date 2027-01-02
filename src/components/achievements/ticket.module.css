@@ -1,0 +1,56 @@
+.ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(88px, 3fr);
+  position: relative;
+  background: linear-gradient(120deg, #fff9e9ed, #ffedcceb), url(/achievements/felt.webp) center / 520px;
+  color: #4b3027;
+  border: 1px solid #c79b6d;
+  border-radius: 17px;
+  box-shadow: 0 3px 0 #7953391f, 0 7px 16px #714b2512;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  color-scheme: light;
+}
+.ticket::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1px dashed #9c714785;
+  border-radius: 11px;
+  pointer-events: none;
+}
+.body { min-width: 0; align-self: center; padding: clamp(16px, 5.5cqw, 30px); }
+.brand, .totals { display: flex; align-items: center; }
+.brand { color: #853d29; justify-content: space-between; font-weight: 750; }
+.brand b { font-size: clamp(13px, 4.5cqw, 23px); }
+.brand span { font-size: clamp(10px, 3cqw, 15px); border: 1px solid; padding: 1px 5px; border-radius: 4px; }
+.body h2 { margin: 3cqw 0 0; font-size: clamp(17px, 6cqw, 32px); font-weight: 800; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.body p { margin: 3px 0 0; color: #7c4e33; font-size: clamp(11px, 3.3cqw, 16px); font-variant-numeric: tabular-nums; }
+.totals { margin-top: 3cqw; padding-top: 3cqw; border-top: 1px solid #cdae87; font-size: clamp(11px, 3cqw, 15px); font-weight: 650; }
+.totals > div { flex: 1; }
+.totals > div + div { padding-left: 5cqw; border-left: 1px solid #c79b6d; }
+.totals b { display: block; font: 750 clamp(19px, 7cqw, 36px)/1.2 system-ui, sans-serif; }
+.totals small { font-size: .53em; color: #805b45; }
+.stub {
+  background: #b1e0d0a1;
+  border-left: 2px dashed #a49778;
+  color: #155349;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: clamp(13px, 3.8cqw, 19px);
+  gap: 3cqw;
+  padding: 12px 5px;
+}
+.stub select { font: inherit; color: inherit; max-width: 100%; background: transparent; font-weight: 750; border: 0; border-bottom: 1px dotted; cursor: pointer; padding: 4px 0; }
+.stub strong { display: grid; place-items: center; font-size: clamp(19px, 6cqw, 31px); width: clamp(62px, 21cqw, 106px); aspect-ratio: 1; border: 4px double; border-radius: 50%; }
+.stub small { font-size: clamp(10px, 3cqw, 14px); font-weight: 650; }
+@container (max-width: 350px) {
+  .brand span { font-size: 9px; padding-inline: 3px; }
+  .brand b { font-size: 12px; }
+  .totals > div + div { padding-left: 3cqw; }
+}

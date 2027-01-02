@@ -20,6 +20,24 @@
 
 经典和多人对局保存时如果断网，未确认的记录会留在这个浏览器里。请在同一浏览器重新登录原账号补传，补传前不要清除站点数据。每日挑战由服务端单独结算。
 
+### 每日挑战
+
+- 每道题最多猜 8 次，隐藏稀有度。至少猜一次并完成结算就会计入连续参与，未猜中也算。直接放弃会结束今天的挑战，中断连续参与。
+- 近七天足迹按换题时间划分，连续参与可以超过七天。当天尚未结算时保留截至昨天的连续天数。账号按登录身份统计，游客依赖当前浏览器保存的标识。
+- 结算后可以复制战报或保存 PNG。分享内容只有站名、挑战日期、分数、反馈色块和每日入口。刷新可恢复战报，旧记录缺少完整日志时只展示分数。详细猜测记录仅在本次结算页面提供。
+- 游客在提交前取得标识。请保留浏览器站点数据，以便刷新后找回进度。如果提交后没收到回执，点「同步进度」读取服务端状态。跨过换题时间后，旧题的提交不会消耗新题的次数。
+
+### 推理档案
+
+从首页、统计页或个人资料进入 `/achievements`。蚀刻章册有 36 枚勋章，其中 6 枚可以镀层，3 枚带隐藏条件。可以按玩法或状态筛选，在图鉴、解锁条件和镀层对照之间切换。点开勋章能查看获得记录、佩戴一个称号或陈列最多三枚勋章。勋章不影响游戏规则和排名。
+
+- **玩家定期券**显示注册日期、累计局数和已完成的成就数。账号可在票根选择一个分榜，选择按账号记在当前浏览器。榜单只公布前 100 名，每日榜只统计当天的胜局。未上榜和网络不可用会分别提示。
+- **战绩乘车券**按单人、多人、每日统计局数、胜场与胜率。切换至该页才加载插画，在浏览器内生成 1440 × 720 PNG，可下载或长按保存。二维码仅指向官网，票面不含昵称、账号标识、排名或谜底。游客只统计本机能确认胜负的战绩。
+- 经典、每日挑战、海龟汤、人机和标准多人对战计入档案。对局需要完成结算且至少猜过一次。人机和海龟汤仍不计入个人总战绩。
+- 每日挑战按题目日期统计。累计参与 7 天可获得「七日书签」，连续参与 7 天可为它镀层。中断后保留已获得的勋章和镀层。
+- 游客进度只存在当前浏览器。首次读取时会从可见的本机历史补发，进入每日挑战时还会读取已有足迹。缺失的猜测次数或胜负不会被推测。清除站点数据会删除本机档案。
+- 登录后，服务端按归属该账号的已保存战绩补发，再按新增记录更新。游客战绩继续走已有的登录同步流程，未上传的本机记录和陈列设置不会直接转成账号成就。
+
 ## 本地运行
 
 使用 Node.js 22 和 npm。以下命令都在仓库根目录执行。根目录锁文件包含前后端依赖，正常开发只需安装一次。安装时 `better-sqlite3` 会编译原生模块，需要 Python 和 C++ 编译工具链。
@@ -69,6 +87,7 @@ npm run dev
 | [src/lib/stats](src/lib/stats) | 本地战绩、迁移确认、历史去重、服务端同步 |
 | [src/app/styles](src/app/styles) | 按功能拆分的样式。`globals.css` 和 `v12-components.css` 控制导入顺序 |
 | [shared/game-rules.js](shared/game-rules.js) | 定时、人数、猜测次数与属性顺序等前后端共用常量 |
+| [shared/achievements.js](shared/achievements.js)、[档案服务](server/services/achievements.js)、[档案页](src/app/achievements) | 共用成就规则、账号回填、勋章陈列与名片导出 |
 | [src/messages](src/messages)、[public/icons](public/icons) | 中英文文案和静态插画，见[资源维护说明](docs/assets.md) |
 | [server/index.js](server/index.js)、[server/db.js](server/db.js) | Node.js HTTP 入口、SQLite 初始化与迁移 |
 | [server/routes](server/routes)、[server/socket](server/socket) | 账号、成绩、管理接口及 Socket.IO 实时对战 |
@@ -97,9 +116,11 @@ npm run smoke:all
 
 冒烟测试会启动临时后端，使用独立测试库，构建一次前端，再运行浏览器用例。默认测试前端端口为 3100，后端为 3101，部分用例还使用相邻端口。**测试会替换 `out/`**，恢复普通本地预览前请重新执行 `npm run build`。
 
-登录同步的失败重试可用 `node --test tests/history-test.mjs` 离线验证。Linux 下执行 `bash tests/deploy-rehearsal.sh` 可在临时仓库模拟发布、阻断和回滚。
+登录同步和每日结算可用 `node --test tests/history-test.mjs tests/daily-report-test.mjs` 离线验证。前端构建指向 `http://localhost:3101` 后，运行 `node tests/daily-result-smoke.mjs` 检查战报、分享、断网恢复和跨日保护，运行 `node tests/daily-recovery-smoke.mjs` 检查快速输入、首次丢包和标签页同步。Linux 下执行 `bash tests/deploy-rehearsal.sh` 可在临时仓库模拟发布、阻断和回滚。
 
 只改了部分功能时，可运行 `npm run smoke:auth`、`npm run smoke:bot-engine` 或 `npm run smoke:multi-reconnect`。单独运行浏览器用例前，需要先构建指向测试后端的前端。完整命令见 [package.json](package.json) 和 [smoke-all.sh](scripts/smoke-all.sh)。
+
+成就规则和账号归属可用 `node --test tests/achievements-test.mjs tests/history-test.mjs` 离线验证。前端构建指向测试端口后，运行 `npm run smoke:achievements` 检查账号回填、游客结算、窄屏、陈列和 PNG 下载。安装了 WebKit 后可追加 `-- --webkit`。
 
 ## 更新数据
 

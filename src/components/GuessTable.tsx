@@ -13,9 +13,9 @@ interface GuessTableProps {
   hideRarity?: boolean;
   /** 自定义房：指定要展示的属性列（ATTR_KEYS 子集，规范顺序）。为数组时覆盖 hideRarity 逻辑 */
   displayAttributes?: string[] | null;
-  /** 每次递增强制猜对行重新挂载，重新播放闪烁动画 */
+  /** 每次递增重新播放猜对行的短反馈 */
   flashTrigger?: number;
-  /** 每次猜中递增，强制最新非胜行重新挂载以重播逐格揭示 */
+  /** 最新行的重播标识，保留调用方已有的参数名 */
   staggerKey?: number;
 }
 
@@ -29,9 +29,9 @@ const STATUS_CLASS: Record<GuessStatus, string> = {
 /** 走 .gcell.num 的等宽数字列（设计稿 index-v12-game.html:812/815） */
 const NUMERIC_COLS = new Set(['rarity', 'releaseYear']);
 
-function StatusCell({ status, children, width, numeric, extraStyle }: { status: GuessStatus; children: React.ReactNode; width?: string; numeric?: boolean; extraStyle?: React.CSSProperties }) {
+function StatusCell({ status, children, width, numeric }: { status: GuessStatus; children: React.ReactNode; width?: string; numeric?: boolean }) {
   return (
-    <td style={{ width: width || undefined, ...extraStyle }}>
+    <td style={{ width: width || undefined }}>
       <div className={`gcell ${STATUS_CLASS[status] || 'no'}${numeric ? ' num' : ''}`}>{children}</div>
     </td>
   );
@@ -152,7 +152,6 @@ export function GuessTable({ guesses, target, hideRarity, displayAttributes, fla
             const alterMatch = guess.isAlter === true || (target && isAlterRelation(target, guess.character));
             const isWinner = guess.correct === true || (target ? guess.character.id === target.id : false);
             const isNewest = i === 0;
-            const needsStagger = isWinner || isNewest;
             const rowClass = isWinner ? 'guess-row-winner' : isNewest ? 'guess-row-newest' : '';
             const rowKey = isWinner
               ? `winner-${guess.timestamp}-${flashTrigger ?? 0}`
@@ -162,14 +161,11 @@ export function GuessTable({ guesses, target, hideRarity, displayAttributes, fla
             return (
               <tr key={rowKey} className={rowClass}>
                 {columns.map((col, colIdx) => {
-                  const cellStyle: React.CSSProperties = needsStagger
-                    ? { animationDelay: `${colIdx * 0.06}s` }
-                    : {};
                   if (col.key === 'name') {
                     const isCorrect = guess.correct === true || (target && guess.character.id === target.id);
                     const nameClass = isCorrect ? 'gcell ok' : alterMatch ? 'gcell warn' : 'gcell name';
                     return (
-                      <td key={col.key} style={{ width: colPcts[colIdx], ...cellStyle }}>
+                      <td key={col.key} style={{ width: colPcts[colIdx] }}>
                         <div className={nameClass}>{col.getText(guess.character)}</div>
                       </td>
                     );
@@ -188,7 +184,7 @@ export function GuessTable({ guesses, target, hideRarity, displayAttributes, fla
                     ? (guess.comparisons[statusKey] as GuessStatus)
                     : 'wrong';
                   return (
-                    <StatusCell key={col.key} status={status} width={colPcts[colIdx]} numeric={NUMERIC_COLS.has(col.key)} extraStyle={cellStyle}>
+                    <StatusCell key={col.key} status={status} width={colPcts[colIdx]} numeric={NUMERIC_COLS.has(col.key)}>
                       {col.getText(guess.character)}
                     </StatusCell>
                   );

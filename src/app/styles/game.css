@@ -87,17 +87,6 @@
 .prof .id { display: flex; align-items: center; gap: 7px; margin-top: 5px;
   font-family: var(--f-mono); font-size: 11.5px; color: var(--text-3); }
 
-/* —— 每日成绩判定块 —— pages.html:656 ——
-   结果要一眼看到，所以不藏在表格行里。浅底/描边从 --ok/--danger 派生（同第 1 节的策略）。 */
-.verdict { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: var(--r-md);
-  background: var(--ok-soft); border: 1px solid var(--ok-line); }
-.verdict.no { background: var(--danger-soft); border-color: var(--danger-line); }
-.verdict .vi { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center;
-  border-radius: 50%; font-family: var(--f-en); font-size: 16px; font-weight: 800; }
-.verdict .vt { font-size: 15px; font-weight: 800; color: var(--ok); }
-.verdict.no .vt { color: var(--danger); }
-.verdict .vs { margin-top: 3px; font-size: 11.5px; color: var(--text-2); }
-
 /* —— 答案 —— pages.html:665 ——
    这一屏唯一的重点，所以用大字排。 */
 .ansbox { display: flex; align-items: baseline; gap: 12px; margin-top: 13px; padding: 14px 16px;
@@ -105,16 +94,6 @@
 .ansbox .al { font-size: 11.5px; color: var(--text-3); }
 .ansbox .av2 { font-size: 23px; font-weight: 800; letter-spacing: .02em; }
 .ansbox .ae { font-family: var(--f-en); font-size: 12px; color: var(--text-3); letter-spacing: .06em; }
-
-/* —— 距下次重置的倒计时 —— pages.html:676 ——
-   ⚠️ 不要套派对稿的 .cd-zone（圆环倒数）：那是「几秒后开局」，这里是「还有多久重置」，
-      两者读法不同（倒数 vs 计时），长得一样会误导。 */
-.reset { display: flex; align-items: center; gap: 14px; margin-top: 16px; padding: 14px 16px;
-  border-radius: var(--r-md); background: var(--panel-2); border: 1px solid var(--line); }
-.reset .rl { font-size: 11.5px; color: var(--text-3); }
-.reset .rt2 { margin-top: 4px; font-size: 11.5px; color: var(--text-3); }
-.reset .rv { margin-left: auto; font-family: var(--f-mono); font-size: 24px; font-weight: 700;
-  letter-spacing: .02em; color: var(--mc); font-variant-numeric: tabular-nums; }
 
 /* —— 排行榜名次 —— pages.html:683 ——
    前三名不只靠颜色区分（圆形 → 方形）。只给颜色，色觉障碍用户读不出排序。 */
@@ -220,27 +199,45 @@ html[data-theme="blast"] .gcell.no { color: #fff; }
 .sbox .search-box { width: 100%; }
 .search-dropdown, .sugg { position: absolute; left: 0; right: 0; z-index: 30;
   padding: 6px; border: 1px solid var(--line); border-radius: var(--r-md);
-  background: var(--panel-1); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--sh-pop); animation: cell-pop .18s cubic-bezier(.2, .72, .25, 1) backwards; }
-.search-dropdown { top: calc(100% + 7px); overflow: hidden; }
-.sugg { top: calc(100% + 6px); z-index: 5; max-height: 60vh; overflow-y: auto; padding: 5px; }
-.search-dropdown .opt, .sugg .si { display: flex; align-items: baseline; gap: 9px;
-  padding: 9px 12px; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; color: var(--text-2); }
-.sugg .si { align-items: center; gap: 10px; padding: 8px 11px;
+  box-shadow: var(--sh-pop); }
+/* 首帧就要能按实际尺寸滚动到选中行。缩放会使末项在动画结束后落到页脚下。 */
+.search-dropdown {
+  top: calc(100% + 7px);
+  max-height: 320px;
+  max-height: min(320px, 45dvh);
+  overflow-y: auto;
+  background: var(--card);
+}
+.sugg { top: calc(100% + 6px); z-index: 5; max-height: 60vh; overflow-y: auto; padding: 5px;
+  animation: cell-pop .18s cubic-bezier(.2, .72, .25, 1) backwards;
+  background: var(--panel-1); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+.search-dropdown .opt, .sugg .si { align-items: center; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; color: var(--text-2); }
+.sugg .si { display: flex; gap: 10px; padding: 8px 11px;
   transition: background-color .15s; }
-.search-dropdown .opt b { font-weight: 700; color: var(--text); }
-.search-dropdown .opt .od { margin-left: auto; font-size: 10px; color: var(--text-3); white-space: nowrap; }
+.search-dropdown .opt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 9px;
+  padding: 9px 12px;
+  scroll-margin-block: 8px;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.search-dropdown .opt b { font-size: 14px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+.search-dropdown .opt .od { font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .search-dropdown .opt:hover, .search-dropdown .opt.active,
 .sugg .si:hover, .sugg .si.active { background: var(--mc-tint); }
-.search-dropdown .opt.active b { color: var(--mc); }
+.search-dropdown .opt.active { box-shadow: inset 3px 0 var(--mc, var(--accent)); }
 .search-dropdown .opt-hint { padding: 6px 12px 3px; margin-top: 4px; border-top: 1px dashed var(--line);
   font-size: 10px; letter-spacing: .06em; color: var(--text-3); }
 .sugg .sn3 { font-size: 12.5px; font-weight: 600; }
 .sugg .se2 { font-family: var(--f-en); font-size: 10.5px; color: var(--text-3); letter-spacing: .06em; }
 .sugg .empty { padding: 14px; }
 
-/* 剩余次数告急时的红框 —— 原走内联样式，与 globals 的 low-guesses 脉冲动画配套。
-   ⚠️ 单靠动画的话，prefers-reduced-motion 下红框会整个消失，所以边框必须落在类上。 */
+/* 剩余次数告急时保持红框，兼容减弱动态效果。 */
 .search-input.dan { border-color: var(--danger); }
 .search-input.dan:focus { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
 

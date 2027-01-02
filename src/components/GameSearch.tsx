@@ -1,22 +1,15 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import { pinyin } from 'pinyin-pro';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react';
+import searchIndex from '@/data/generated/characters-py.json';
 import type { Character } from '@/types/character';
 import { findCharacterByName } from '@/lib/game-engine';
 import charactersData from '@/data/characters.json';
 
 const allCharacters: Character[] = charactersData as Character[];
 
-// 预计算拼音索引
-const pinyinIndex = new Map<Character, string[]>();
-function getPinyin(c: Character): string[] {
-  if (pinyinIndex.has(c)) return pinyinIndex.get(c)!;
-  const py = pinyin(c.name, { toneType: 'none', type: 'array' });
-  const initials = py.map(s => s[0]).join('');
-  pinyinIndex.set(c, [py.join(''), initials]);
-  return [py.join(''), initials];
-}
+// 与角色数据同时构建，首个按键只需读取检索串。
+const phonetics: Record<string, string[]> = searchIndex;
 
 function rankResults(query: string): Character[] {
   const q = query.trim().toLowerCase();
@@ -27,7 +20,7 @@ function rankResults(query: string): Character[] {
   for (const c of allCharacters) {
     const nameLow = c.name.toLowerCase();
     const nameEnLow = c.nameEn.toLowerCase();
-    const [py, initials] = getPinyin(c);
+    const [py, initials] = phonetics[c.name];
 
     // 精确匹配
     if (nameLow === q || nameEnLow === q) { ranked.push({ char: c, score: 100 }); continue; }
@@ -57,6 +50,8 @@ function rankResults(query: string): Character[] {
 interface GameSearchProps {
   onGuess: (character: Character) => void;
   disabled: boolean;
+  /** 等待上一猜的服务端回执时只拦提交，输入框保留焦点。 */
+  pending?: boolean;
   guessedIds: Set<string>;
   remainingGuesses?: number; // 剩余猜测次数，≤3 时输入框红色预警
   /**
@@ -67,37 +62,49 @@ interface GameSearchProps {
 }
 
 export function GameSearch({
-  onGuess, disabled, guessedIds, remainingGuesses,
+  onGuess, disabled, pending = false, guessedIds, remainingGuesses,
   placeholder = '输入干员名字或拼音...',
 }: GameSearchProps) {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Character[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState(-1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isComposing, setIsComposing] = useState(false);
   const [shaking, setShaking] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const keyboardSelection = useRef(false);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      if (query.trim() && !isComposing) {
-        const filtered = rankResults(query).filter(c => !guessedIds.has(c.id));
-        setResults(filtered);
-        setShowDropdown(filtered.length > 0);
-        setSelectedIndex(-1);
-      } else if (!isComposing) {
-        setResults([]);
-        setShowDropdown(false);
-      }
-    }, 150); // 150ms debounce to reduce filtering on fast typists
-    return () => clearTimeout(handler);
-  }, [query, guessedIds, isComposing]);
+  // 展示和回车共用当前输入的候选，避免快速补全后提交上一轮结果。
+  const results = useMemo(() => isComposing ? [] : rankResults(query).filter(c => !guessedIds.has(c.id)),
+    [query, guessedIds, isComposing]);
+  const selectedIndex = results.findIndex(c => c.id === selectedId);
+
+  // 新查询的默认回车项是首条。即便新旧列表一样长也要重置滚动位置。
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [query]);
+
+  // 只跟随方向键滚动，鼠标划过和手指滑动时保持列表原位。
+  useLayoutEffect(() => {
+    const option = listRef.current?.children[selectedIndex];
+    if (!keyboardSelection.current || !option) return;
+    // 横竖屏切换或软键盘收起时，列表高度会变化，选中项的索引却不变。
+    const reveal = () => {
+      if (!keyboardSelection.current || document.activeElement !== inputRef.current) return;
+      option.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+    };
+    reveal();
+    window.addEventListener('resize', reveal);
+    return () => window.removeEventListener('resize', reveal);
+  }, [selectedIndex, showDropdown]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setShowDropdown(false);
+        setSelectedId(null);
       }
     }
     document.addEventListener('mousedown', handleClick);
@@ -105,43 +112,45 @@ export function GameSearch({
   }, []);
 
   const selectChar = (character: Character) => {
-    if (disabled) return;
+    if (disabled || pending) return;
     onGuess(character);
     setQuery('');
+    setSelectedId(null);
     setShowDropdown(false);
     inputRef.current?.focus();
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (isComposing) return;
+  // 滚动会让新选项移到静止指针下。WebKit 的 movementX/Y 还可能恒为零。
+  const moveOverOption = (e: React.PointerEvent, id: string) => {
+    if (e.pointerType !== 'mouse') return;
+    const last = pointer.current;
+    pointer.current = { x: e.clientX, y: e.clientY };
+    if (!e.movementX && !e.movementY && (!last || (last.x === e.clientX && last.y === e.clientY))) return;
+    keyboardSelection.current = false;
+    setSelectedId(id);
+  };
 
-    if (e.key === 'ArrowDown') {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (isComposing || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!results.length) return;
       e.preventDefault();
-      setSelectedIndex(i => Math.min(i + 1, results.length - 1));
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setSelectedIndex(i => Math.max(i - 1, 0));
+      const next = selectedIndex + (e.key === 'ArrowDown' ? 1 : -1);
+      keyboardSelection.current = true;
+      pointer.current = null;
+      setShowDropdown(true);
+      setSelectedId(results[Math.max(0, Math.min(next, results.length - 1))].id);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (disabled) return;
-      if (showDropdown && results.length > 0) {
-        const idx = selectedIndex >= 0 ? selectedIndex : 0;
-        if (results[idx]) selectChar(results[idx]);
-      } else if (query.trim()) {
-        const char = findCharacterByName(allCharacters, query.trim());
-        if (char) {
-          if (guessedIds.has(char.id)) {
-            // 已猜过 → 抖动反馈
-            setShaking(true);
-          } else {
-            selectChar(char);
-          }
-        } else {
-          // 名字无效 → 抖动反馈
-          setShaking(true);
-        }
-      }
+      if (disabled || pending || !query.trim()) return;
+      // 显式选项优先。完整名称已猜过时不自动猜另一个同前缀的干员。
+      const selected = showDropdown && selectedIndex >= 0 ? results[selectedIndex] : undefined;
+      const char = selected ?? findCharacterByName(allCharacters, query) ?? (showDropdown ? results[0] : undefined);
+      if (!char || guessedIds.has(char.id)) setShaking(true);
+      else selectChar(char);
     } else if (e.key === 'Escape') {
+      setSelectedId(null);
       setShowDropdown(false);
     }
   };
@@ -154,27 +163,32 @@ export function GameSearch({
         ref={inputRef}
         type="text"
         value={query}
-        onChange={e => setQuery(e.target.value)}
+        onChange={e => {
+          pointer.current = null;
+          setQuery(e.target.value);
+          setSelectedId(null);
+          setShowDropdown(true);
+        }}
         onKeyDown={handleKeyDown}
         onCompositionStart={() => setIsComposing(true)}
         onCompositionEnd={() => setIsComposing(false)}
-        onFocus={() => { if (query.trim() && results.length > 0) setShowDropdown(true); }}
+        onFocus={() => setShowDropdown(true)}
         placeholder={placeholder}
+        aria-label={placeholder}
         disabled={disabled}
         className={`search-input game-search-input${remainingGuesses !== undefined && remainingGuesses <= 3 ? ' low-guesses' : ''}${shaking ? ' shake' : ''}`}
         onAnimationEnd={() => setShaking(false)}
       />
 
-      {showDropdown && (
-        <div className="search-dropdown" style={{ maxHeight: '320px', overflowY: 'auto' }}>
+      {!disabled && showDropdown && results.length > 0 && (
+        <div className="search-dropdown" ref={listRef}>
           {results.map((char, i) => (
             <button
               key={char.id}
               onClick={() => selectChar(char)}
-              disabled={disabled}
+              disabled={disabled || pending}
               className={i === selectedIndex ? 'opt active' : 'opt'}
-              style={{ width: '100%', border: 'none', background: 'transparent', textAlign: 'left' }}
-              onMouseEnter={() => setSelectedIndex(i)}
+              onPointerMove={e => moveOverOption(e, char.id)}
             >
               <b>{char.name}</b>
               <span className="od">{char.class}</span>

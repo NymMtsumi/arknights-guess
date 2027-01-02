@@ -12,6 +12,7 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
 globalThis.window = { location: { hostname: 'localhost' } };
 const { mod: auth, cleanup } = await loadTsModule('src/lib/auth.ts');
 const { mod: stats, cleanup: cleanupStats } = await loadTsModule('src/lib/stats.ts');
+const { mod: archive, cleanup: cleanupArchive } = await loadTsModule('src/lib/achievements/client.ts');
 const key = 'arknights-guess-history';
 const history = () => JSON.parse(storage.get(key) || '[]');
 const write = rows => storage.set(key, JSON.stringify(rows));
@@ -40,6 +41,7 @@ beforeEach(() => {
 });
 after(cleanup);
 after(cleanupStats);
+after(cleanupArchive);
 
 test('部分确认只归属成功记录，退出后未确认战绩仍可由原账号重试', async () => {
   storage.set('player_key', guest);
@@ -227,4 +229,65 @@ test('每日挑战不走经典存档或登录补传，游客的多人战绩只�
   await auth.migrateGuestDataToAccount(account);
   assert.equal(calls.length, 0);
   assert.equal(stats.loadHistory()[0].mode, 'daily');
+});
+
+test('游客历史只回填一次，超过 80 局和首次领取游客键后仍保留称号与陈列', async () => {
+  write([single(1000, { targetName: '真理' }), single(1001, { _pendingFor: account }), single(1002, { player_key: 'p_other' })]);
+  assert.equal((await archive.readArchive()).progress.notes, 1);
+  stats.saveGameStats(true, 3, 'hard', 'A');
+  stats.saveCustomGameStats({ ...multi, custom: { attributes: [], maxGuesses: 8, roundTime: 60000, difficulty: 'hard' } });
+  assert.equal((await archive.readArchive()).progress.notes, 2);
+  const selection = { title: 'istina', pins: ['istina'] };
+  await archive.saveShowcase(selection);
+  storage.set('player_key', guest);
+  for (let i = 0; i < 97; i++) stats.saveGameStats(true, 3, 'hard', 'A');
+  assert.equal(stats.loadHistory().length, 80);
+  assert.equal(stats.loadHistory().find(row => row.targetName === '真理'), undefined);
+  const before = await archive.readArchive();
+  assert.equal(before.unlocks.volume, undefined);
+  assert.equal(before.ticket.byMode.single, 99);
+  assert.equal(before.unlocks.istina.earned.at, 1000);
+  assert.deepEqual(before.showcase, selection);
+  stats.saveGameStats(true, 3, 'hard', 'A');
+  assert.ok((await archive.readArchive()).unlocks.volume);
+  assert.equal(calls.length, 0);
+  storage.set('player_key', 'p_different');
+  const empty = await archive.readArchive();
+  assert.deepEqual(empty.unlocks, {});
+  assert.deepEqual(empty.showcase, { title: null, pins: [] });
+  await assert.rejects(archive.saveShowcase(selection));
+  storage.set('player_key', guest);
+  assert.deepEqual((await archive.readArchive()).showcase, selection);
+});
+
+test('未登录的人机和海龟汤成就只留在本机。切换账号或旧响应晚到均不弹出过期奖励', async () => {
+  stats.saveTurtleStats(true, 2, 1, 'hard', 'A');
+  stats.saveBotStats(true, 7, 'nightmare', 'B');
+  const own = await archive.readArchive();
+  assert.ok(own.unlocks.brief.gilded);
+  assert.ok(own.unlocks.nightmare);
+  assert.deepEqual(stats.loadHistory(), []);
+  assert.equal(calls.length, 0);
+  auth.setToken('a');
+  const fact = { ...single(2000), mode: 'single' };
+  const late = archive.beginSettlement(fact);
+  const current = archive.beginSettlement(fact);
+  late({ rewards: { earned: ['istina'], gilded: [] } });
+  assert.equal(archive.getNotice(), null);
+  auth.setToken('b');
+  current({ rewards: { earned: ['first'], gilded: [] } });
+  assert.equal(archive.getNotice(), null);
+  handler = () => Response.json({ error: 'expired' }, { status: 401 });
+  await assert.rejects(archive.readArchive(), { name: 'AuthError' });
+});
+
+test('破损游客档案不覆盖，接口返回残缺数据时不把账号当作游客', async () => {
+  const broken = '{"ledger":{"version":1,"counts":{},"unlocks":{"first":{}},"names":[]}}';
+  storage.set(archive.GUEST_PREFIX, broken);
+  await assert.rejects(archive.readArchive(), /Invalid archive/);
+  stats.saveGameStats(true, 4, 'hard', 'A');
+  assert.equal(storage.get(archive.GUEST_PREFIX), broken);
+  auth.setToken('test');
+  handler = () => ({ ticket: { byMode: {} }, progress: {}, unlocks: {}, showcase: { pins: ['first'], title: null } });
+  await assert.rejects(archive.readArchive(), /Incomplete archive/);
 });

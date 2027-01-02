@@ -5,6 +5,7 @@ import { STATS_KEY, type GuessLogEntry, type Match, type CustomMatch, type Histo
 import { loadStats, saveHistory } from './stats/storage';
 import { saveRecordToServer } from './stats/sync';
 import { confirmHistory } from './stats/migration';
+import { beginSettlement, historyFact } from './achievements/client';
 
 export type { StatsData, HistoryRecord, GameRecord, MultiGameRecord, MultiRoundResult, GuessLogEntry } from './stats/model';
 export { STATS_KEY, HISTORY_KEY } from './stats/model';
@@ -30,6 +31,7 @@ function recordScore(won: boolean, guessCount?: number) {
 
 // 请求发出前先标记，关闭页面、退出或响应丢失时都只允许原账号补传。
 function saveRecord(record: HistoryRecord, guessLog?: GuessLogEntry[]) {
+  const announce = beginSettlement(historyFact(record));
   const account = getToken() && record.player_key;
   if (!account || record.mode === 'daily') {
     saveHistory(record);
@@ -38,7 +40,10 @@ function saveRecord(record: HistoryRecord, guessLog?: GuessLogEntry[]) {
   const pending = { ...record, _pendingFor: account };
   saveHistory(pending);
   saveRecordToServer(record, guessLog).then(result => {
-    if (result.saved === true) confirmHistory(account, [pending]);
+    if (result.saved === true) {
+      announce(result);
+      confirmHistory(account, [pending]);
+    }
   }).catch(() => console.warn('[Stats] Save unconfirmed. Local history retained.'));
 }
 

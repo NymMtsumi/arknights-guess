@@ -20,7 +20,7 @@ node tests/bot-engine-test.mjs
 
 echo "==> 认证链路冒烟（API）"
 node tests/auth-smoke.mjs
-node --test tests/history-test.mjs
+node --test tests/history-test.mjs tests/daily-report-test.mjs
 
 echo "==> 管理面板冒烟（API）"
 node tests/admin-smoke.mjs
@@ -48,6 +48,10 @@ npm run build
 echo "==> 单人/每日/排行榜/统计冒烟（UI）"
 node tests/solo-smoke.mjs
 
+echo "==> 每日战报、分享与跨日恢复（UI）"
+node tests/daily-result-smoke.mjs
+node tests/daily-recovery-smoke.mjs
+
 echo "==> 单人自建房冒烟（UI）"
 node tests/solo-custom-smoke.mjs
 
@@ -69,8 +73,14 @@ node tests/turtle-smoke.mjs
 echo "==> 人机对战页面冒烟（UI）"
 node tests/bot-smoke.mjs
 
-echo "==> 全路由横切冒烟（UI，14 路由 × 3 档）"
+echo "==> 推理档案、历史补发、陈列与导出（UI）"
+node tests/achievements-smoke.mjs
+
+echo "==> 全路由横切冒烟（UI，15 路由 × 3 档）"
 node tests/routes-smoke.mjs
+
+echo "==> 页面动效、静态资源和插画回退（UI）"
+node tests/render-budget.mjs
 
 echo "==> 跨页导航、颜色对比、登录与快速切榜（UI）"
 node tests/navigation-smoke.mjs

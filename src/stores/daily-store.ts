@@ -2,56 +2,51 @@ import { create } from 'zustand';
 import type { Character, GuessResult, GuessComparisons } from '@/types/character';
 import { findCharacterByName } from '@/lib/game-engine';
 import charactersData from '@/data/characters.json';
-import { apiCall, getPlayerKey, AuthError } from '@/lib/auth';
-import { errorMessage } from '@/lib/error-utils';
+import { apiCall, getPlayerKey, getToken, AuthError } from '@/lib/auth';
+import { DAILY_MAX_GUESSES } from '../../shared/game-rules.js';
+import { beginSettlement, restoreGuestDaily, type Rewards } from '@/lib/achievements/client';
 
-const MAX_GUESSES = 8;
-const characters: Character[] = charactersData as Character[];
+const characters = charactersData as Character[];
+export type DailyMark = 'won' | 'lost' | 'skipped' | null;
+export interface DailyProgress {
+  streak: number;
+  week: DailyMark[];
+}
 
 export interface DailyResult {
+  timestamp?: string;
   won: boolean;
   guessCount: number;
-  timestamp: string;
   targetName?: string;
+  grid?: string[];
 }
 
-/** /api/daily/status 的响应（字段可选：老服务端 / 不同分支返回的字段不同） */
 interface DailyStatusResponse {
-  played?: boolean;
+  player_key?: string;
+  date: string;
+  serverNow?: number;
+  played: boolean;
   voided?: boolean;
-  result?: DailyResult | null;
-  date?: string;
+  result?: DailyResult;
+  progress?: DailyProgress;
   inProgress?: boolean;
-  /** 刷新恢复进行中的会话时回传的历史猜测（老服务端不带） */
-  history?: Array<{ name?: string; comparisons?: Record<string, string> }>;
+  history?: Array<{ name: string; comparisons: Record<string, string> }>;
   remainingGuesses?: number;
 }
 
-/** /api/daily/guess 的响应 */
 interface DailyGuessResponse {
+  rewards?: Rewards;
   player_key?: string;
   comparisons?: Record<string, string>;
-  won?: boolean;
+  won: boolean;
   lost?: boolean;
-  target?: { name: string } | null;
+  target?: { name: string };
+  guessCount: number;
+  grid?: string[];
+  progress?: DailyProgress;
   remainingGuesses?: number;
 }
 
-/**
- * 是否为「会话被 TTL 清扫」的 409 `{ voided:true }` 错误。
- * apiCall 把 status / 响应体挂在 Error 上（见 auth.ts），这里做一次 unknown 收窄，
- * 替代原来的 `err?.status === 409 && err?.data?.voided`（那需要把 err 标成 any）。
- */
-function isVoidedSessionError(err: unknown): boolean {
-  if (!err || typeof err !== 'object') return false;
-  const e = err as { status?: unknown; data?: unknown };
-  if (e.status !== 409 || !e.data || typeof e.data !== 'object') return false;
-  return (e.data as { voided?: unknown }).voided === true;
-}
-
-type DailyStatus = 'loading' | 'already-played' | 'playing' | 'won' | 'lost' | 'error';
-
-/** 将服务端返回的 comparisons 对象转为 GuessResult 的 comparisons */
 function toGuessComparisons(raw: Record<string, string>): GuessComparisons {
   const valid = ['correct', 'close', 'wrong'];
   const s = (v: string) => valid.includes(v) ? v as 'correct' | 'close' | 'wrong' : 'wrong';
@@ -69,214 +64,181 @@ function toGuessComparisons(raw: Record<string, string>): GuessComparisons {
 }
 
 interface DailyState {
-  status: DailyStatus;
-  target: Character | null;          // null until revealed (win/loss/already-played)
+  status: 'loading' | 'playing' | 'completed' | 'voided' | 'error' | 'expired';
+  dailyDate: string;
+  resetAt: number;
   guesses: GuessResult[];
   remainingGuesses: number;
-  previousResult: DailyResult | null;
-  dailyDate: string;
-  error: string | null;
-
+  result?: DailyResult;
+  progress?: DailyProgress;
+  pending: boolean;
+  error?: string;
   initDaily: () => Promise<void>;
-  submitGuess: (name: string) => Promise<{ success: boolean; error?: string }>;
-  giveUp: () => void;
+  clearDaily: () => void;
+  submitGuess: (character: Character | null) => Promise<void>;
 }
 
-export const useDailyStore = create<DailyState>((set, get) => ({
-  status: 'loading',
-  target: null,
-  guesses: [],
-  remainingGuesses: MAX_GUESSES,
-  previousResult: null,
-  dailyDate: '',
-  error: null,
+const initial = {
+  status: 'loading' as const, dailyDate: '', resetAt: 0, guesses: [],
+  remainingGuesses: DAILY_MAX_GUESSES, result: undefined, progress: undefined,
+  pending: false, error: undefined,
+};
 
-  initDaily: async () => {
-    set({ status: 'loading', error: null });
+function fetchDailyStatus(key: string | null) {
+  return apiCall<DailyStatusResponse>('/api/daily/status', {
+    cache: 'no-store',
+    headers: key ? { 'X-Player-Key': key } : {},
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
+export const useDailyStore = create<DailyState>((set, get) => {
+  // 重载、切换账号和离开页面后，旧请求不得再覆盖新棋盘或写入旧游客键。
+  let generation = 0;
+  let owner: string | null = null;
+  let guest: string | null = null;
+
+  function sameOwner() {
+    return owner === getToken() && (!!owner || guest === getPlayerKey());
+  }
+
+  function clearDaily() {
+    generation++;
+    owner = null;
+    guest = null;
+    set(initial);
+  }
+
+  async function initDaily() {
+    clearDaily();
+    const request = generation;
+    owner = getToken();
+    // 两个新标签同时进入时，后到的标签在锁内重新读取先到者保存的身份。
+    async function load() {
+      if (request !== generation || owner !== getToken()) return;
+      guest = owner ? null : getPlayerKey();
+      const status = await fetchDailyStatus(guest);
+      if (request !== generation || !sameOwner()) return;
+      if (owner || guest || !status?.player_key) return status;
+      try { localStorage.setItem('player_key', status.player_key); } catch { /* 再验证 Cookie */ }
+      guest = getPlayerKey();
+      if (guest) return status;
+
+      // 禁用本地存储时，确认浏览器能带回 HttpOnly Cookie，否则不开一局无法恢复的游戏。
+      const retry = await fetchDailyStatus(null);
+      return retry?.player_key ? 'daily.storageRequired' as const : retry;
+    }
 
     try {
-      const data = await apiCall<DailyStatusResponse>('/api/daily/status', { method: 'GET' });
-
-      if (!data || typeof data.played !== 'boolean') {
-        set({ status: 'error', error: '服务器响应异常，请稍后再试' });
+      const data = !owner && !getPlayerKey() && navigator.locks
+        ? await navigator.locks.request('webag-daily-guest', load)
+        : await load();
+      if (request !== generation) return;
+      if (!sameOwner()) return void initDaily();
+      if (data === 'daily.storageRequired') return set({ status: 'error', error: data });
+      if (!data || typeof data.played !== 'boolean' || !Number.isFinite(Date.parse(data.date)) ||
+          (data.played && !data.result)) {
+        set({ status: 'error', error: 'daily.loadFailed' });
         return;
       }
-
-      // voided：今天开过一局、但会话被 TTL 清扫了（挂机超过 1 小时）。
-      // 服务端据此不再发新会话，语义上等同于「今日已挑战」，故复用同一个分支。
-      // previousResult 为 null 时该分支本来就不渲染成绩卡
-      //（daily/page.tsx:179 有 `previousResult &&` 门控），只剩标题 + 倒计时 + 按钮。
-      if (data.played || data.voided) {
-        // 已完成：显示结果
-        const target = (data.result?.targetName && findCharacterByName(characters, data.result.targetName)) || null;
-        set({
-          status: 'already-played',
-          target,
-          previousResult: data.result || null,
-          dailyDate: data.date || '',
-        });
-        return;
+      const now = Date.now();
+      if (!owner && data.progress) restoreGuestDaily(data.date, data.progress);
+      if (data.played && data.result) {
+        const { timestamp, won, guessCount } = data.result;
+        beginSettlement(timestamp ? {
+          mode: 'daily', dailyDate: data.date, won, guessCount, timestamp: Date.parse(timestamp),
+        } : null, true);
       }
-
-      // 未玩过：目标保密（服务器校验模式）
-      if (data.inProgress) {
-        // 恢复进行中的会话（刷新页面/重连场景）：用服务端回传的 history 重建整张猜测表。
-        // 老服务端不带 history（或空数组）→ restored 为空 → 行为与改动前完全一致。
-        // ⚠️ timestamp 不是「排序占位」，它是 GuessTable 的行 key。
-        //    GuessTable.tsx:154-157：既不是最新一行、也没猜中的行，key 直接取
-        //    `String(guess.timestamp)`。全部填 0 会让这些行 key 相同 → React 报
-        //    "two children with the same key"，且玩家下一次 submitGuess 会 append
-        //    一条真实时间戳的记录并触发 reconciliation，可能错位/丢行。
-        //    给一个按序号唯一且递增的值（数组本身按猜测先后排列，GuessTable 不做排序）。
-        const restoreBase = Date.now();
-        const history = Array.isArray(data.history) ? data.history : [];
-        const restored: GuessResult[] = history.flatMap((h, i: number): GuessResult[] => {
-          const ch = h && typeof h.name === 'string' ? findCharacterByName(characters, h.name) : null;
-          if (!ch) return [];
-          return [{
-            character: ch,
-            comparisons: toGuessComparisons(h.comparisons || {}),
-            timestamp: restoreBase - (history.length - i),
-          }];
-        });
-        set({
-          status: 'playing',
-          target: null,       // 目标保密
-          guesses: restored,
-          remainingGuesses: typeof data.remainingGuesses === 'number' ? data.remainingGuesses : MAX_GUESSES,
-          dailyDate: data.date || '',
-        });
-      } else {
-        // 全新游戏
-        set({
-          status: 'playing',
-          target: null,
-          guesses: [],
-          remainingGuesses: MAX_GUESSES,
-          dailyDate: data.date || '',
-        });
-      }
-    } catch (err) {
-      console.error('[Daily] Failed to initialize:', err);
-      set({ status: 'error', error: errorMessage(err) || '无法连接服务器，请稍后再试' });
-    }
-  },
-
-  submitGuess: async (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) {
-      return { success: false, error: '请输入干员名称' };
-    }
-
-    const current = get();
-    if (current.status !== 'playing') {
-      return { success: false, error: '游戏未在进行中' };
-    }
-
-    // 本地先去重检查
-    const guessedChar = findCharacterByName(characters, trimmed);
-    if (!guessedChar) {
-      return { success: false, error: '未找到该干员' };
-    }
-    if (current.guesses.some(g => g.character.id === guessedChar.id)) {
-      return { success: false, error: '已猜过该干员' };
-    }
-
-    try {
-      const data = await apiCall<DailyGuessResponse>('/api/daily/guess', {
-        method: 'POST',
-        body: JSON.stringify({ name: trimmed, player_key: getPlayerKey() || '' }),
+      const history = data.inProgress && Array.isArray(data.history) ? data.history : [];
+      const guesses: GuessResult[] = history.flatMap((h, i) => {
+        const character = typeof h?.name === 'string' && findCharacterByName(characters, h.name);
+        if (!character) return [];
+        return [{ character, comparisons: toGuessComparisons(h.comparisons || {}), timestamp: now - history.length + i }];
       });
-
-      // 服务端返回了新的 player_key → 保存到 localStorage
-      if (data.player_key && typeof data.player_key === 'string') {
-        try { localStorage.setItem('player_key', data.player_key); } catch {}
-      }
-
-      // 构建 GuessResult
-      const comparisons = toGuessComparisons(data.comparisons || {});
-      const guessResult: GuessResult = {
-        character: guessedChar,
-        comparisons,
-        timestamp: Date.now(),
-      };
-
-      if (data.won) {
-        // 猜对了
-        const target = data.target ? findCharacterByName(characters, data.target.name) : undefined;
-        set((state) => ({
-          ...state,
-          guesses: [...state.guesses, guessResult],
-          target,
-          status: 'won',
-        }));
-        return { success: true };
-      }
-
-      if (data.lost) {
-        // 次数用尽
-        const target = data.target ? findCharacterByName(characters, data.target.name) : undefined;
-        set((state) => ({
-          ...state,
-          guesses: [...state.guesses, guessResult],
-          target,
-          remainingGuesses: 0,
-          status: 'lost',
-        }));
-        return { success: true };
-      }
-
-      // 继续游戏
-      set((state) => ({
-        ...state,
-        guesses: [...state.guesses, guessResult],
-        remainingGuesses: typeof data.remainingGuesses === 'number' ? data.remainingGuesses : state.remainingGuesses - 1,
-      }));
-
-      return { success: true };
-    } catch (err) {
-      // AuthError（401 登录过期）向上抛出让页面处理
-      if (err instanceof AuthError) throw err;
-      // 会话在本页打开期间被 TTL 清扫（挂机超过 1 小时）→ 服务端回 409 { voided:true }。
-      // 不在这里收口的话，页面会永远停在「棋盘可玩、一点就报错」：
-      // initDaily 只在 mount 跑一次（daily/page.tsx 的 deps 是 []），心跳打的是
-      // /api/heartbeat、不碰 dailySessions，所以这条路径没有别的同步时机。
-      // 复用 initDaily 的同一个终态分支，语义与「今日已挑战」一致。
-      // ⚠️ 判据必须同时看 409 和 voided：单看 status 会把别的 409（如「今日已挑战」）
-      //    也吞掉，单看 voided 则可能被未来其他接口的字段误触发。
-      if (isVoidedSessionError(err)) {
-        set((state) => ({ ...state, status: 'already-played', previousResult: null, error: null }));
-        return { success: false, error: errorMessage(err) || '今日挑战已结束' };
-      }
-      return { success: false, error: errorMessage(err) || '请求失败' };
-    }
-  },
-
-  giveUp: async () => {
-    const { status } = get();
-    if (status !== 'playing') return;
-
-    try {
-      const data = await apiCall<DailyGuessResponse>('/api/daily/guess', {
-        method: 'POST',
-        body: JSON.stringify({ giveUp: true, player_key: getPlayerKey() || '' }),
-      });
-
-      // 服务端返回了新的 player_key → 保存到 localStorage
-      if (data.player_key && typeof data.player_key === 'string') {
-        try { localStorage.setItem('player_key', data.player_key); } catch {}
-      }
-
-      const target = data.target ? findCharacterByName(characters, data.target.name) : undefined;
       set({
-        status: 'lost',
-        target,
-        guesses: [], // 服务端已保存，客户端清空
+        dailyDate: data.date,
+        // 以服务端 UTC 零点为准，容忍设备时间不准。
+        resetAt: Date.parse(data.date) + 86_400_000 + (now - (data.serverNow ?? now)),
+        status: data.played ? 'completed' : data.voided ? 'voided' : 'playing',
+        result: data.result,
+        progress: data.progress,
+        guesses,
+        remainingGuesses: data.remainingGuesses ?? DAILY_MAX_GUESSES,
       });
     } catch (err) {
-      console.error('[Daily] giveUp failed:', err);
-      // 即使请求失败也设为 lost（网络问题时至少客户端停止游戏）
-      set({ status: 'lost' });
+      if (request === generation) {
+        set({ status: 'error', error: err instanceof AuthError ? 'profile.sessionExpired' : 'daily.loadFailed' });
+      }
     }
-  },
-}));
+  }
+
+  // null 表示已经确认放弃。服务端未确认时，保留当前棋盘，允许重新同步。
+  async function submitGuess(character: Character | null) {
+    const state = get();
+    if (state.status !== 'playing' || state.pending) return;
+    if (!sameOwner()) return initDaily();
+    if (Date.now() >= state.resetAt) return set({ status: 'expired' });
+    if (character && state.guesses.some(g => g.character.id === character.id)) {
+      return set({ error: 'daily.duplicate' });
+    }
+    const request = generation;
+    set({ pending: true, error: undefined });
+    try {
+      const data = await apiCall<DailyGuessResponse>('/api/daily/guess', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...(character ? { name: character.name } : { giveUp: true }),
+          player_key: guest || '', date: state.dailyDate,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (request !== generation) return;
+      if (!sameOwner()) return initDaily();
+      // 独立发布窗口内，旧服务可能直到首次提交才签发游客标识。
+      if (!owner && !guest && typeof data.player_key === 'string' && data.player_key) {
+        try { localStorage.setItem('player_key', data.player_key); } catch { /* HttpOnly cookie fallback */ }
+        guest = getPlayerKey();
+      }
+      const done = data.won || data.lost;
+      if (typeof data.won !== 'boolean' || !Number.isInteger(data.guessCount) ||
+          (!done && (!character || !data.comparisons))) {
+        set({ error: 'daily.unconfirmed' });
+        return;
+      }
+      const guesses = character ? [...state.guesses, {
+        character, comparisons: toGuessComparisons(data.comparisons || {}), timestamp: Date.now(),
+      }] : state.guesses;
+      if (done) {
+        beginSettlement({
+          mode: 'daily', dailyDate: state.dailyDate, timestamp: Date.now(),
+          won: data.won, guessCount: data.guessCount,
+        })(data);
+        set({
+          status: 'completed', guesses, remainingGuesses: 0, progress: data.progress,
+          result: { won: data.won, guessCount: data.guessCount, targetName: data.target?.name, grid: data.grid },
+        });
+      } else if (data.guessCount !== guesses.length) {
+        // 同一身份在另一个标签页提交过，重新读取完整棋盘。
+        return initDaily();
+      } else {
+        set({ guesses, remainingGuesses: data.remainingGuesses ?? state.remainingGuesses - 1 });
+      }
+    } catch (err) {
+      if (request !== generation) return;
+      const failure = err as { status?: number; data?: { voided?: boolean; expiredDate?: boolean } };
+      if (failure?.status === 409) {
+        if (failure.data?.expiredDate) set({ status: 'expired' });
+        else if (failure.data?.voided) set({ status: 'voided' });
+        else return initDaily(); // 另一标签页已完成，直接读取权威结算。
+      } else if (err instanceof AuthError) {
+        set({ error: 'profile.sessionExpired' });
+      } else {
+        set({ error: failure?.status === 429 ? 'daily.slowDown' : 'daily.unconfirmed' });
+      }
+    } finally {
+      if (request === generation) set({ pending: false });
+    }
+  }
+
+  return { ...initial, initDaily, clearDaily, submitGuess };
+});

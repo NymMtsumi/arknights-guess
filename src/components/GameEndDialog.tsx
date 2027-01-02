@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import { loadHistory } from '@/lib/stats';
+import { RewardNotice } from './achievements/RewardNotice';
 import Image from 'next/image';
 import type { Enemy } from '@/types/enemy';
 import type { Character, GameStatus } from '@/types/character';
@@ -96,6 +97,8 @@ export function GameEndDialog({ status, target, guessCount, recorded = true, onC
               : t('game.lostDesc', { name })
             }
           </p>
+
+          {recorded && 'rarity' in target && <RewardNotice mode="single" />}
 
           {/* 连胜/连败提示 */}
           {streak && streak.count >= 2 && (

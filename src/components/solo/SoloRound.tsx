@@ -53,9 +53,7 @@ export function SoloRound({ status, target, remaining, guessCount, recorded, res
           <span className="bdg bdg-mc">{enemy ? '⚔️ ' + t('enemy.badge') : '🎯 ' + t('game.operator')}</span>
           {status === 'playing' && (
             <span className={remaining <= 3 ? 'bdg bdg-dan' : 'bdg bdg-no'}>
-              <span style={remaining <= 3 ? { animation: 'urgent-pulse 1.2s ease-in-out infinite' } : undefined}>
-                {t('game.guessesLeft', { count: remaining })}
-              </span>
+              {t('game.guessesLeft', { count: remaining })}
             </span>
           )}
           {status === 'won' && <span className="bdg bdg-ok">🎉 {t('guessCorrect')}</span>}

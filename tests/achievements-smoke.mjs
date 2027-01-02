@@ -261,7 +261,13 @@ try {
   assert.equal(await guest.getByTestId('game-total').innerText(), '1');
   assert.equal((await send(endpoint, token)).data.showcase.title, 'istina');
   await guest.goto(FRONTEND_ORIGIN + '/');
-  await guest.locator('a[href="/achievements"]').click();
+  const entry = guest.locator('.home-hero a[href="/achievements"]');
+  assert.match(await entry.innerText(), /成就/);
+  assert.ok(await entry.evaluate(link => {
+    const { top, bottom, height } = link.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight && height >= 44;
+  }), '首页首屏应有可直接点击的成就入口');
+  await entry.click();
   await guest.getByTestId('player-card').waitFor();
   await guest.goto(FRONTEND_ORIGIN + '/stats');
   await guest.locator('a[href="/achievements"]').click();

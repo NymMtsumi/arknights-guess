@@ -1,6 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { useI18n } from '@/lib/i18n';
+import { BADGES } from '../../shared/achievements.js';
+import { Medal } from './achievements/Medal';
+
+const firstMedal = BADGES.find(badge => badge.id === 'first');
 
 // 首页英雄区。版式来自稿子 index-v12.html:900-917（.home-hero / .orb / .sweep / .hero-inner），
 // 样式在 v12-components.css §21.3。
@@ -38,6 +43,16 @@ export function HeroSection() {
 
         {/* 描述 */}
         <p className="muted">{t('hero.description')}</p>
+
+        <Link className="archive-entry" href="/achievements" prefetch={false}>
+          {firstMedal && <span className="archive-icon"><Medal badge={firstMedal} /></span>}
+          <strong>{t('menu.achievements')}</strong>
+          <span>{t('menu.achievementsHint')}</span>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none"
+            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 10h14m-6-6 6 6-6 6" />
+          </svg>
+        </Link>
       </div>
     </div>
   );

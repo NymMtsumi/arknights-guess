@@ -5,7 +5,7 @@
 html[data-ui="v12"] .ui-v12 .home-page .home-hero {
   min-height: 0;
   display: block;
-  margin: 22px 0 44px;
+  margin: 0 0 clamp(20px, 3vw, 36px);
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -20,7 +20,34 @@ html[data-ui="v12"] .ui-v12 .home-page .home-hero::after { content: none; animat
 .home-hero .hero-inner {
   position: relative; z-index: 1;
   display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 64px 30px 54px;
+  padding: clamp(24px, 3vw, 38px) clamp(14px, 4vw, 30px) clamp(22px, 2.5vw, 32px);
+}
+
+.archive-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding: 5px 16px 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--panel-1);
+  color: var(--primary-strong);
+  text-decoration: none;
+  font-size: 13px;
+  box-shadow: 0 3px 0 var(--line);
+}
+.archive-entry .archive-icon { width: 40px; }
+.archive-entry strong { font-size: 16px; }
+.archive-entry strong + span {
+  padding-left: 10px;
+  border-left: 1px dashed var(--line-strong);
+  color: var(--text-2);
+}
+.archive-entry:hover { border-color: var(--primary); }
+.archive-entry:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+@media (max-width: 380px) {
+  .archive-entry strong + span { display: none; }
 }
 
 /* 漂浮光斑。稿子 index-v12.html:258-266。 */
